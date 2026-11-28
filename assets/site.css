@@ -87,6 +87,10 @@ a:focus-visible {
   text-wrap: balance;
 }
 
+.line span {
+  white-space: nowrap; /* Break only between the two sentences. */
+}
+
 .connect {
   margin-block-start: 4px;
   margin-inline-start: -.037em; /* The Y's side bearing. */
@@ -105,7 +109,8 @@ a:focus-visible {
 
 @media (max-width: 679px) {
   :root {
-    --say: clamp(1.875rem, 8.2vw, 2.125rem);
+    /* The first sentence of the line, about 12.3em, fits on one row. */
+    --say: min(2.125rem, calc((100vw - 2 * var(--edge)) / 12.4));
   }
 
   body {
