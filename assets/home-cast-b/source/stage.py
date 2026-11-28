@@ -102,6 +102,26 @@ def place(shop, positions):
     return rigs
 
 
+def separate_floor_shadow(scene, destination, key):
+    # Keep the cast lighting intact and grade the floor shadow separately.
+    bpy.context.view_layer.cycles.use_pass_shadow_catcher = True
+    tree = scene.compositing_node_group = bpy.data.node_groups.new("Floor shadow", "CompositorNodeTree")
+    layers = tree.nodes.new("CompositorNodeRLayers")
+    tree.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    tree.links.new(layers.outputs["Image"], tree.nodes.new("NodeGroupOutput").inputs["Image"])
+
+    output = tree.nodes.new("CompositorNodeOutputFile")
+    output.directory = str(destination.resolve())
+    output.file_name = f"{key}-shadow"
+    output.format.media_type = "IMAGE"
+    output.format.file_format = "PNG"
+    output.format.color_mode = "RGB"
+    output.save_as_render = False
+    output.file_output_items.clear()
+    output.file_output_items.new("RGBA", "")
+    tree.links.new(layers.outputs["Shadow Catcher"], output.inputs[0])
+
+
 def render(key, destination, quick):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -152,6 +172,7 @@ def render(key, destination, quick):
     scene.render.film_transparent = True
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.filepath = str(destination / f"{key}.png")
+    separate_floor_shadow(scene, destination, key)
     bpy.ops.render.render(write_still=True)
 
 

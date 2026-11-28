@@ -12,4 +12,4 @@ Blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
 python3 -I assets/home-cast-b/source/export.py /tmp/lilo-home-cast-renders assets/home-cast-b
 ```
 
-The rendered floor catches shadows on a transparent background. `export.py` fades the far ends of those shadows into the page and stores the blend as ink coverage. The page supplies the paper colour. Only the responsive WebPs go into the deployed static build.
+The floor shadow renders separately from the cast. `export.py` softens and lightens the shadow before blending it beneath the cast, then fades the plate edges and stores the result as ink coverage. The page supplies the paper colour. Only the responsive WebPs go into the deployed static build.

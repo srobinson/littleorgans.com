@@ -1,4 +1,4 @@
-/* littleorgans.com: the door, the cast, and one step into Writing. */
+/* littleorgans.com: the door and the cast. */
 @font-face {
   font-family: "Barlow Semi Condensed";
   font-weight: 600;
@@ -101,23 +101,6 @@ a:focus-visible {
   display: block;
   width: 100%;
   height: auto;
-}
-
-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  column-gap: 24px;
-  margin-block-start: 16px;
-}
-
-.maker {
-  color: color-mix(in srgb, var(--ink) 76%, var(--paper));
-}
-
-.writing {
-  font-weight: 400;
 }
 
 @media (max-width: 679px) {
