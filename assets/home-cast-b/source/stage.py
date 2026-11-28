@@ -32,13 +32,13 @@ SHOTS = {
         },
     ),
     "tall": (
-        (.05, -11.7, .61), (0, 1.5, 2.29), 41, (840, 810),
+        (.02, -9.8, .61), (0, 1.35, 1.95), 48, (840, 840),
         {
-            "Span": (-5.22, 2.88, .89, 88),
-            "Kern": (-2.09, -.74, .97, 40),
-            "Sill": (-.06, 3.42, 1.12, 179),
-            "Heft": (2.05, -.08, .90, 57),
-            "Ply": (5.26, 4.44, 1.06, -65),
+            "Span": (-4.19, 2.88, .89, 88),
+            "Kern": (-1.66, -.83, 1.00, 55),
+            "Sill": (.05, 3.42, 1.12, 179),
+            "Heft": (1.88, .65, .90, 57),
+            "Ply": (4.63, 4.44, 1.06, -65),
         },
     ),
 }
@@ -152,6 +152,8 @@ def render(key, destination, quick):
     cam = bpy.context.object
     cam.data.lens = lens
     cam.data.sensor_fit = "HORIZONTAL"
+    if key == "tall":
+        cam.data.shift_y = .14  # Put the cast low in the plate without changing the view angle.
     point(cam, target)
     scene.camera = cam
 

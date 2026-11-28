@@ -10,7 +10,7 @@ from PIL import Image, ImageChops, ImageFilter
 INK = (0x16, 0x14, 0x0F)
 PLATES = (("wide", "wide", None), ("wide", "wide-1440", (1440, 576)), ("tall", "tall", None))
 # The shadow catcher dissolves into paper outside the ensemble's footprint.
-FLOOR = {"wide": (.81, .94, 1), "tall": (.64, .725, .93)}
+FLOOR = {"wide": (.81, .94, 1), "tall": (None, .90, .97)}
 SHADOW_STRENGTH = .24
 SHADOW_SOFTNESS = .012  # Blur radius as a fraction of the plate height.
 
@@ -22,6 +22,13 @@ def ramp(value):
 
 def ground_matte(size, side_start, foot_line, shadow_end):
     w, h = size
+    foreground = Image.frombytes("L", (1, h), bytes(
+        round(255*ramp(y/(.025*h))*ramp((shadow_end-y/(h-1))/(shadow_end-foot_line)))
+        for y in range(h)
+    )).resize(size)
+    if side_start is None:
+        return foreground  # Full bleed: let the outer figures reach the phone edges.
+
     def edge(span):
         return Image.frombytes("L", (w, 1), bytes(
             round(255*ramp(min(x, w-1-x)/(span*w))) for x in range(w)
@@ -29,10 +36,6 @@ def ground_matte(size, side_start, foot_line, shadow_end):
 
     side = Image.frombytes("L", (1, h), bytes(
         round(255*ramp((y/(h-1)-side_start)/.055)) for y in range(h)
-    )).resize(size)
-    foreground = Image.frombytes("L", (1, h), bytes(
-        round(255*ramp(y/(.025*h))*ramp((shadow_end-y/(h-1))/(shadow_end-foot_line)))
-        for y in range(h)
     )).resize(size)
     margin = Image.composite(edge(.045), edge(.02), side)
     return ImageChops.multiply(margin, foreground)
@@ -54,9 +57,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("renders", type=Path)
     parser.add_argument("assets", type=Path)
+    parser.add_argument("--shot", choices=FLOOR)
     args = parser.parse_args()
-    coverage = {source: cast_coverage(args.renders, source) for source in FLOOR}
+    sources = (args.shot,) if args.shot else FLOOR
+    coverage = {source: cast_coverage(args.renders, source) for source in sources}
     for source, name, size in PLATES:
+        if source not in coverage:
+            continue
         ink_coverage = coverage[source]
         if size:
             ink_coverage = ink_coverage.resize(size, Image.Resampling.LANCZOS)
