@@ -81,7 +81,7 @@ a:focus-visible {
 
 .line {
   margin-block-start: 32px; /* Logo clear space: at least .42 of its height. */
-  margin-inline-start: -.064em; /* The L's side bearing. */
+  margin-inline-start: -.037em; /* The Y's side bearing. */
   font: 600 var(--say) / 1.04 "Barlow Semi Condensed", sans-serif;
   letter-spacing: -.005em;
   text-wrap: balance;
