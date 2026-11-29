@@ -1,7 +1,9 @@
 # Written by tm/frontend (claude-opus-5-5).
 # Draws the home's picture as two compositions of one room: ../wide.svg for wide screens and
-# ../tall.svg for phones, where it sits under the words. Adapted from the lilo-cast variant a kit
-# (build_scene.py, build_heroes.py::path_d); rigs.py is copied from that kit unchanged.
+# ../tall.svg for phones, where it sits under the words. Below it, one small picture per idea on
+# the second screen (IDEAS). Adapted from the lilo-cast variant a kit (build_scene.py,
+# build_heroes.py::path_d); rigs.py is copied from that kit, with the poses let_go and set_off
+# added for the ideas.
 #
 # One world: every figure stands on a floor shown only by its shadow, a flat hard edged slab lying
 # back to the left from the feet. Depth is scale, height on the page and overlap: a nearer tier cuts
@@ -38,6 +40,14 @@ LAYOUTS = {
         dict(kind="walk", unit=24.6, base=612, x=220),
     ]),
 }
+
+# The ideas: figures from the picture doing each idea's job, at the crew's unit on the ledge
+# (px per cell at 1440) on one floor. Every file is cropped to its ink and shadow and shares one
+# height, feet on the bottom edge, so set side by side their floors meet in one line.
+IDEAS = dict(unit=8.6, pictures={
+    "one-job": dict(kind="row", space=1.2),       # the crew, each at its own small task
+    "briefing": dict(kind="send", space=1.4),     # the block handed over, carried off
+})
 
 
 def to_page(g, unit, base, x, mirror=False):
@@ -87,7 +97,15 @@ def row(t):
     return out
 
 
-TIERS = {"row": row, "handoff": handoff, "walk": walk}
+def send(t):
+    """Heft's hand still out, open; Ply a step ahead, setting off with the block."""
+    u, base = t["unit"], t["base"]
+    giver = to_page(geometry(RIGS["builder"]("let_go")), u, base, t["x"])
+    taker = to_page(geometry(RIGS["lander"]("set_off")), u, base, giver.bounds[2] + t["space"] * u)
+    return [giver, taker]
+
+
+TIERS = {"row": row, "handoff": handoff, "walk": walk, "send": send}
 
 
 def compose(layout):
@@ -115,14 +133,32 @@ def path_d(geom):
     return "".join(parts)
 
 
+def ideas():
+    """Each idea's picture with its slab, floor at y 0, its left tip at x 0; then one height for all."""
+    shapes = {}
+    for name, t in IDEAS["pictures"].items():
+        figs = TIERS[t["kind"]](dict(t, unit=IDEAS["unit"], base=0, x=0))
+        g = unary_union([shadow(unary_union(figs), 0)] + figs)
+        shapes[name] = affinity.translate(g, -g.bounds[0], 0)
+    h = max(-g.bounds[1] for g in shapes.values())
+    h = int(h) + 1
+    return {name: (affinity.translate(g, 0, h), (int(g.bounds[2]) + 1, h)) for name, g in shapes.items()}
+
+
+def write(name, geom, size):
+    w, h = size
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">'
+           f'<path fill="{INK}" fill-rule="evenodd" d="{path_d(geom)}"/></svg>\n')
+    out = HERE.parent / f"{name}.svg"
+    out.write_text(svg)
+    print(out.name, w, "x", h, len(svg), "bytes")
+
+
 def main():
     for name, layout in LAYOUTS.items():
-        w, h = layout["size"]
-        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">'
-               f'<path fill="{INK}" fill-rule="evenodd" d="{path_d(compose(layout))}"/></svg>\n')
-        out = HERE.parent / f"{name}.svg"
-        out.write_text(svg)
-        print(out.name, w, "x", h, len(svg), "bytes")
+        write(name, compose(layout), layout["size"])
+    for name, (geom, size) in ideas().items():
+        write(name, geom, size)
 
 
 if __name__ == "__main__":
