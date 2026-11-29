@@ -1,9 +1,9 @@
 # Written by tm/frontend (claude-opus-5-5).
-# Draws the home's picture as two compositions of one room: ../wide.svg for wide screens and
-# ../tall.svg for phones, where it sits under the words. Below it, one small picture per idea on
-# the second screen (IDEAS). Adapted from the lilo-cast variant a kit (build_scene.py,
-# build_heroes.py::path_d); rigs.py is copied from that kit, with the poses let_go and set_off
-# added for the ideas.
+# Draws the home's picture as compositions of one room: ../wide.svg for wide screens, and for
+# portrait screens, where it sits under the words, ../tall.svg, ../short.svg and ../square.svg, one
+# per screen height (LAYOUTS). Below it, one small picture per idea on the second screen (IDEAS).
+# Adapted from the lilo-cast variant a kit (build_scene.py, build_heroes.py::path_d); rigs.py is
+# copied from that kit.
 #
 # One world: every figure stands on a floor shown only by its shadow, a flat hard edged slab lying
 # back to the left from the feet. Depth is scale, height on the page and overlap: a nearer tier cuts
@@ -39,14 +39,28 @@ LAYOUTS = {
         dict(kind="handoff", unit=10.8, base=478, x=16),
         dict(kind="walk", unit=24.6, base=612, x=220),
     ]),
+    # Lower screens get the same room drawn lower, so it still spans the width (index.html picks
+    # the cut by the screen's shape): short for phones less than twice as tall as wide, square for
+    # tablets and phones with their toolbars out.
+    "short": dict(size=(390, 490), gap=4, tiers=[
+        dict(kind="row", unit=3.7, base=170, x=24, space=1.2),
+        dict(kind="handoff", unit=9.0, base=372, x=16),
+        dict(kind="walk", unit=18.6, base=474, x=258),
+    ]),
+    "square": dict(size=(390, 430), gap=4, tiers=[
+        dict(kind="row", unit=3.4, base=150, x=24, space=1.2),
+        dict(kind="handoff", unit=8.2, base=326, x=16),
+        dict(kind="walk", unit=16.3, base=414, x=272),
+    ]),
 }
 
 # The ideas: figures from the picture doing each idea's job, at the crew's unit on the ledge
 # (px per cell at 1440) on one floor. Every file is cropped to its ink and shadow and shares one
-# height, feet on the bottom edge, so set side by side their floors meet in one line.
-IDEAS = dict(unit=8.6, pictures={
+# height, feet on the bottom edge, so set side by side their floors meet in one line. That height
+# is at least `height`, the one the page sizes them by (site.css: 162 px at 1440).
+IDEAS = dict(unit=8.6, height=162, pictures={
     "one-job": dict(kind="row", space=1.2),       # the crew, each at its own small task
-    "briefing": dict(kind="send", space=1.4),     # the block handed over, carried off
+    "briefing": dict(kind="handoff"),             # the block passed between two, as in the room
 })
 
 
@@ -97,15 +111,7 @@ def row(t):
     return out
 
 
-def send(t):
-    """Heft's hand still out, open; Ply a step ahead, setting off with the block."""
-    u, base = t["unit"], t["base"]
-    giver = to_page(geometry(RIGS["builder"]("let_go")), u, base, t["x"])
-    taker = to_page(geometry(RIGS["lander"]("set_off")), u, base, giver.bounds[2] + t["space"] * u)
-    return [giver, taker]
-
-
-TIERS = {"row": row, "handoff": handoff, "walk": walk, "send": send}
+TIERS = {"row": row, "handoff": handoff, "walk": walk}
 
 
 def compose(layout):
@@ -141,7 +147,7 @@ def ideas():
         g = unary_union([shadow(unary_union(figs), 0)] + figs)
         shapes[name] = affinity.translate(g, -g.bounds[0], 0)
     h = max(-g.bounds[1] for g in shapes.values())
-    h = int(h) + 1
+    h = max(int(h) + 1, IDEAS["height"])
     return {name: (affinity.translate(g, 0, h), (int(g.bounds[2]) + 1, h)) for name, g in shapes.items()}
 
 

@@ -128,6 +128,17 @@ main {
   line-height: 1.45;
 }
 
+.words p {
+  text-wrap: pretty; /* No word left alone on a last line. */
+}
+
+/* Narrower than a laptop, his two lines wrap: a step between them keeps each one whole. */
+@media (max-width: 1023px), (max-aspect-ratio: 4 / 5) {
+  .words > p + p {
+    margin-block-start: 10px;
+  }
+}
+
 .ideas {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -172,8 +183,9 @@ main {
   flex: none;
 }
 
-/* ---------- Phones and tall screens: the words first, the tall picture under them ---------- */
-@media (max-width: 679px), (max-aspect-ratio: 4 / 5) {
+/* ---------- Portrait phones and tall screens: the words first, the picture under them ----------
+   Phones turned on their side keep the wide room. index.html repeats this query on its picture. */
+@media (max-width: 679px) and (max-aspect-ratio: 1 / 1), (max-aspect-ratio: 4 / 5) {
   main {
     width: 100%;
   }
@@ -188,10 +200,6 @@ main {
     font-size: var(--body);
   }
 
-  .words > p + p {
-    margin-block-start: 10px; /* Lines wrap here: a step between them keeps each one whole. */
-  }
-
   .ideas {
     grid-template-columns: 1fr;
     gap: 48px;
@@ -199,7 +207,8 @@ main {
   }
 
   .ideas img {
-    height: 120px; /* The crew at their widest still clear both edges. */
+    /* The crew at their widest (440 x 162 as drawn) still clear both edges. */
+    height: min(120px, (100cqw - 2 * var(--edge)) * 162 / 440);
     margin-block-end: 16px;
   }
 
@@ -219,7 +228,7 @@ main {
     display: flex;
     flex-direction: column;
     width: 100%;
-    height: 100svh;
+    min-height: 100svh;
     aspect-ratio: auto;
     padding-block-start: 32px;
   }
@@ -244,15 +253,19 @@ main {
     font-size: min(2.125rem, calc((100vw - 2 * var(--edge)) / 12.4));
   }
 
+  /* The picture always spans the width, left edge to right, and sits on the screen's bottom edge.
+     index.html picks the cut that fits the screen; a screen lower than its cut scrolls. */
   .scene {
     position: relative;
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
     margin-block-start: 8px;
   }
 
   .scene img {
-    object-fit: contain;
-    object-position: 0 100%; /* Shadows run off the left edge: keep that edge on the screen's. */
+    position: static;
+    height: auto;
   }
 }

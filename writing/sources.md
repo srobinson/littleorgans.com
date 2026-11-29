@@ -32,7 +32,7 @@ Every line on the page, first screen included, with the owner message or documen
 7. "Like organs in a body." (idea 1, line)
    - Ours, his analogy for the name. His `f8f14971` (2026-11-25 21:26 UTC, OW "Lilo and Little Organs"): "Everyone has a role to play. It all has to come together. And it's why we are called little organs because it's organic, it's organs, it's multicellular, it's biology." His `41fed79a` (2026-11-27 18:39 UTC, OW): "every protein, every organ ... They just get on with their job."
 
-8. "A briefing first." (idea 2, title; figure: one figure's hand still out, open, as the other sets off with the block)
+8. "A briefing first." (idea 2, title; figure: the first screen's handoff, one figure holding the block out to the other, who turns to take it)
    - Ours. Concept "A briefing when the work starts", `agent-os-concepts.md` section 2.
    - Rests on his `4ad14887` (2026-11-23 05:18 UTC, OW "The problem he works on: context"): "When you create a space for a new space need or when you create a home for a worker, the knowledge that it needs to do its job should be provided at that time of conception." and `bc67500d` (2026-11-27 15:01 UTC, OW): "these are the roles and skills and capabilities and tools that need to be delivered on time for those agents to be able to do their work".
 
