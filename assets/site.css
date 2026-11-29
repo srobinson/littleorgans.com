@@ -1,0 +1,216 @@
+/* littleorgans.com: the door and its room. */
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-weight: 600;
+  src: url(/assets/fonts/BarlowSemiCondensed-SemiBold.woff2) format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Barlow;
+  font-weight: 500;
+  src: url(/assets/fonts/Barlow-Medium.woff2) format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  src: url(/assets/fonts/Barlow-Regular.woff2) format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --ink: #16140f;
+  --paper: #f1f1ee;
+  --body: 1.125rem;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font: 400 var(--body) / 1.4 Barlow, sans-serif;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline 1px;
+  text-underline-offset: .26em;
+}
+
+a:hover,
+a:active {
+  text-decoration-thickness: 2px;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+/* ---------- The room: one 1440 x 900 composition, scaled whole to the screen ----------
+   Every length inside is in cqw of the room, so words and picture keep their places:
+   1cqw is 14.4 px at 1440. The edge is the picture's 96 px margin. The words below share it. */
+main {
+  width: min(100%, 160svh);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.room,
+.words {
+  --edge: 6.667cqw;
+}
+
+.room {
+  position: relative;
+  aspect-ratio: 1440 / 900;
+}
+
+.scene,
+.scene img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.logo {
+  position: absolute;
+  top: 3.889cqw;
+  left: var(--edge);
+  width: auto;
+  height: max(24px, 3.333cqw);
+}
+
+.door {
+  position: absolute;
+  top: 3.889cqw;
+  right: var(--edge);
+}
+
+.line {
+  margin-inline-start: -.037em; /* The first glyph's side bearing. */
+  font: 600 3.194cqw / 1.04 "Barlow Semi Condensed", sans-serif;
+  letter-spacing: -.005em;
+}
+
+.line span {
+  display: block;
+  white-space: nowrap; /* Break only between the two sentences. */
+}
+
+/* ---------- Below the room: four lines and the way in ---------- */
+.words {
+  padding: 6.667cqw var(--edge) 8.333cqw;
+  font-size: max(var(--body), 1.667cqw);
+  line-height: 1.45;
+}
+
+.words p a {
+  display: inline; /* A link inside a line of text keeps the line's rhythm. */
+  min-height: 0;
+}
+
+.words .talk {
+  margin-block-start: 1.111cqw;
+}
+
+.words .talk a {
+  display: inline-flex;
+  gap: .35em;
+  min-height: 44px;
+}
+
+.talk svg {
+  width: .8em;
+  height: .8em;
+  flex: none;
+}
+
+/* ---------- Phones and tall screens: the words first, the tall picture under them ---------- */
+@media (max-width: 679px), (max-aspect-ratio: 4 / 5) {
+  main {
+    width: 100%;
+  }
+
+  .room,
+  .words {
+    --edge: 24px;
+  }
+
+  .words {
+    padding-block: 48px 56px;
+    font-size: var(--body);
+  }
+
+  .words p + p {
+    margin-block-start: 10px; /* Lines wrap here: a step between them keeps each one whole. */
+  }
+
+  .words .talk {
+    margin-block-start: 20px;
+  }
+
+  .room {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100svh;
+    aspect-ratio: auto;
+    padding-block-start: 32px;
+  }
+
+  .logo,
+  .door {
+    position: static;
+  }
+
+  .logo {
+    align-self: flex-start;
+    height: 40px;
+    margin-inline-start: var(--edge);
+  }
+
+  .door {
+    margin: 24px var(--edge) 0;
+  }
+
+  .line {
+    /* Sized to the earlier, longer first sentence (about 12.3em); the shorter one fits with room. */
+    font-size: min(2.125rem, calc((100vw - 2 * var(--edge)) / 12.4));
+  }
+
+  .scene {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin-block-start: 8px;
+  }
+
+  .scene img {
+    object-fit: contain;
+    object-position: 0 100%; /* Shadows run off the left edge: keep that edge on the screen's. */
+  }
+}
