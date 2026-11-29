@@ -157,9 +157,12 @@ def kern(pose="walk"):
 def ply(pose="serve", palm_z=8.6):
     """Lander. Lean and quick: a back swept flick, a sly high eye, a long nose; the long level palm
     carries the finished block. pose "take" bends the elbow forward and holds the palm out at
-    palm_z, the height of the block he is taking."""
+    palm_z, the height of the block he is taking. pose "set_off" carries the block away on a
+    stride, leaning into it."""
+    going = pose == "set_off"
     f = figure("lander", head=(5.1, 8.5, 15.4, 18.0), body=(5.3, 7.8, 6.6, 13.8),
-               eye=(7.2, 16.75, 0.75), nose=0.75, neck=0.6, leg=(6.6, 0.8), stride=0, foot=1.15)
+               eye=(7.2, 16.75, 0.75), nose=0.75, neck=0.6, leg=(6.6, 0.8),
+               stride=15 if going else 0, foot=1.15, toe_up=10 if going else 0)
     f.box("hair", (4.0, 5.4), (17.2, 18.0))                      # the crown runs back past the skull
     f.box("flick", (3.1, 4.7), (18.0, 18.7))                     # and flicks up behind
     if pose == "take":                                           # arm and palm join his body: nothing crosses it
@@ -171,16 +174,22 @@ def ply(pose="serve", palm_z=8.6):
     f.box("arm", (6.5, 7.2), (10.3, 13.2), NEAR)
     f.box("palm", (6.5, 12.8), (10.3, 10.95), NEAR)
     f.box("block", (9.9, 12.3), (10.95, 12.6), NEAR)             # the work rests on the palm
+    if going:
+        f.turn(f.upper(), 4, (6.75, 6.6))                        # leaning into the first step
     return f.grounded()
 
 
 def heft(pose="carry"):
     """Builder. Broad and low, head forward under a heavy brow. Carries the block close, one hand
-    cupped round its corner. pose "give" holds it out at arm's length, handing it over."""
+    cupped round its corner. pose "give" holds it out at arm's length, handing it over; "let_go"
+    is the moment after: the arm still out, the hand open and empty."""
     f = figure("builder", head=(4.8, 8.4, 11.2, 13.6), body=(2.4, 8.2, 4.8, 10.4),
                eye=(6.8, 11.85, 0.7), neck=1.2, leg=(4.6, 1.4), stride=0, foot=1.2, neck_x=6.0)
     f.box("brow", (6.2, 8.9), (12.55, 13.1))                     # a heavy brow over a small eye
-    if pose == "give":
+    if pose == "let_go":
+        f.box("forearm", (6.6, 9.9), (9.8, 10.6))                # the arm as it gave,
+        f.box("cuff", (9.1, 9.9), (9.8, 11.6))                   # the hand up and open
+    elif pose == "give":
         f.box("block", (9.4, 13.2), (8.8, 12.6))                 # held out at the shoulder: arm, cuff
         f.box("forearm", (6.6, 9.9), (9.8, 10.6))                # and block are one body with him,
         f.box("cuff", (9.1, 9.9), (8.8, 11.6))                   # nothing passes in front of anything

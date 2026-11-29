@@ -121,20 +121,43 @@ main {
   white-space: nowrap; /* Break only between the two sentences. */
 }
 
-/* ---------- Below the room: four lines and the way in ---------- */
+/* ---------- Below the room: two lines, two ideas, what comes next and the way in ---------- */
 .words {
   padding: 6.667cqw var(--edge) 8.333cqw;
   font-size: max(var(--body), 1.667cqw);
   line-height: 1.45;
 }
 
-.words p a {
-  display: inline; /* A link inside a line of text keeps the line's rhythm. */
-  min-height: 0;
+.ideas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3.333cqw;
+  margin-block-start: 6.667cqw;
+  padding: 0;
+  list-style: none;
+}
+
+.ideas img {
+  display: block;
+  width: auto;
+  height: 11.25cqw; /* As drawn, 162 px at 1440: one unit, one floor across both. */
+  margin-block-end: 2.222cqw;
+}
+
+.ideas h2 {
+  font: 600 1em / 1.3 "Barlow Semi Condensed", sans-serif;
+}
+
+.next {
+  margin-block-start: 6.667cqw;
+}
+
+.connect {
+  margin-block-start: 3.333cqw;
 }
 
 .words .talk {
-  margin-block-start: 1.111cqw;
+  margin-block-start: .556cqw;
 }
 
 .words .talk a {
@@ -161,16 +184,35 @@ main {
   }
 
   .words {
-    padding-block: 48px 56px;
+    padding-block: 48px 72px;
     font-size: var(--body);
   }
 
-  .words p + p {
+  .words > p + p {
     margin-block-start: 10px; /* Lines wrap here: a step between them keeps each one whole. */
   }
 
+  .ideas {
+    grid-template-columns: 1fr;
+    gap: 48px;
+    margin-block-start: 56px;
+  }
+
+  .ideas img {
+    height: 120px; /* The crew at their widest still clear both edges. */
+    margin-block-end: 16px;
+  }
+
+  .next {
+    margin-block-start: 56px;
+  }
+
+  .connect {
+    margin-block-start: 32px;
+  }
+
   .words .talk {
-    margin-block-start: 20px;
+    margin-block-start: 4px;
   }
 
   .room {
