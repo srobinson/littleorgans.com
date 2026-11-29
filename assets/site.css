@@ -148,12 +148,8 @@ main {
   font: 600 1em / 1.3 "Barlow Semi Condensed", sans-serif;
 }
 
-.next {
-  margin-block-start: 6.667cqw;
-}
-
 .connect {
-  margin-block-start: 3.333cqw;
+  margin-block-start: 6.667cqw;
 }
 
 .words .talk {
@@ -203,12 +199,8 @@ main {
     margin-block-end: 16px;
   }
 
-  .next {
-    margin-block-start: 56px;
-  }
-
   .connect {
-    margin-block-start: 32px;
+    margin-block-start: 56px;
   }
 
   .words .talk {
