@@ -39,18 +39,11 @@ Every line on the page, first screen included, with the owner message or documen
 9. "The right context at the right time." (idea 2, line)
    - Ours, echoing his phrase. His `4ad14887` (OW): "it's all about providing the right context at the right time to the right people right and there is this utopia which is just in time context". His sentence runs on, so the line is marked ours.
 
-10. "Next comes Lilo Space. Then the infrastructure to run agents at scale." (what we are building)
-    - Ours, from his `eb48f3eb` (2026-11-29): "Lilo Space is still to come ... We're going to literally build the infrastructure that's required to be able to run 2000 agents". No number of agents is claimed: the evidence rule, his `85add778`, "I'm never gonna make a claim that I can't show the evidence for".
-    - Replaces the proof line: no Lilotab on the site, his `eb48f3eb` ("I just don't want to broadcast Lilotab right now").
-
-11. "Bring a job or a question." (the connect, line)
-    - Ours. Worded for a message on X after the brief change, owner `07a87d04` (no forms). Fits his `bcf64ae9` (home-behind spec Asked): "I want to get work so there's a part of it which is like you know choose me and there's a part of it which is I don't want to sell that necessarily in that in those words".
-
-12. "Talk to our agent" (the connect, link to `https://x.com/KnowMoreContext`)
-    - His approved entry text: his `69db015a:116` (2026-10-30 16:40 UTC, OW): "\"Talk to my agent\" is brilliant!"; Space home `ledger.md`, "Talk to my agent and collective intelligence" (approved brand language, 2026-10-31).
-    - Target kept as today by owner `07a87d04`. No agent answers there yet (home-behind spec, "Open for him").
-
 ## Left out
 
 - "You can't just press play." (his `47a43a7e`) and "A human directs.": a negative, and his line under the picture already says it; assertions only (`014a81c1`).
 - "The challenge is not launching 2,000 agents." (`2428bfc7`) and the Lilotab line: never to return (`014a81c1`, `eb48f3eb`).
+
+Removed: "Next comes Lilo Space. Then the infrastructure to run agents at scale." (owner 809ef646, 2026-11-29).
+Removed: "Bring a job or a question." (owner 5b68e127, 2026-11-29).
+13. "Talk to my agent" (the connect, link to https://x.com/KnowMoreContext): owner 5b68e127, 2026-11-29.
