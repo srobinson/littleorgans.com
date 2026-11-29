@@ -26,4 +26,4 @@ Each line on the page, the owner message it rests on and where his words sit. Id
 
 5. "Talk to our agent" (the one way in)
    - His approved entry text: Space home `ledger.md`, line "Deployments offer" (last discussed 2026-10-30, rules.md); and line "Talk to my agent and collective intelligence" (approved brand language, 2026-10-31).
-   - Target: placeholder; the live site at a7e64cd has no contact (see words.md, flag 1).
+   - Target: links to https://x.com/KnowMoreContext by lead ruling (2026-11-29), flagged to the owner.

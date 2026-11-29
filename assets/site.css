@@ -111,7 +111,7 @@ main {
 }
 
 .line {
-  margin-inline-start: -.037em; /* The E's side bearing. */
+  margin-inline-start: -.037em; /* The first glyph's side bearing. */
   font: 600 3.194cqw / 1.04 "Barlow Semi Condensed", sans-serif;
   letter-spacing: -.005em;
 }
@@ -119,11 +119,6 @@ main {
 .line span {
   display: block;
   white-space: nowrap; /* Break only between the two sentences. */
-}
-
-.connect {
-  margin-block-start: .4cqw;
-  font-size: max(1rem, 1.389cqw);
 }
 
 /* ---------- Below the room: four lines and the way in ---------- */
@@ -203,13 +198,8 @@ main {
   }
 
   .line {
-    /* The first sentence, about 12.3em, fits on one row. */
+    /* Sized to the earlier, longer first sentence (about 12.3em); the shorter one fits with room. */
     font-size: min(2.125rem, calc((100vw - 2 * var(--edge)) / 12.4));
-  }
-
-  .connect {
-    margin-block-start: 4px;
-    font-size: var(--body);
   }
 
   .scene {
