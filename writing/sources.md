@@ -4,8 +4,8 @@ Written by tm/generalist (claude-opus-5-5).
 
 Each line on the page, the owner message it rests on and where his words sit. Ids are Transport Matters message ids; times in UTC.
 
-1. "We're building access to super intelligence in a way that's reliable and repeatable."
-   - His words. Owner, 2026-11-29, `014a81c1`.
+1. "We're building access to super intelligence in a way that's reliable, repeatable and sustainable."
+   - His words. Owner, 2026-11-29, `53e4ab65`.
 
 2. "You create, you steer, we deliver."
    - His words. Owner, 2026-11-29, `4cd34de6`.
