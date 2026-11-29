@@ -20,14 +20,19 @@
 </head>
 <body>
 <main>
-  <img class="logo" src="/assets/logo/lilo-logo.svg" alt="Lilo" width="1993" height="738">
-  <!-- The door line lives in three places: this h1, meta description and og:description. -->
-  <h1 class="line"><span>Every human will own an agent.</span> <span>How good is yours?</span></h1>
-  <p class="connect"><a href="https://x.com/KnowMoreContext">Your agent, my agent. Let's connect.</a></p>
-  <picture class="cast">
-    <source media="(min-width: 680px)" srcset="/assets/home-cast-b/wide-1440.webp 1440w, /assets/home-cast-b/wide.webp 2400w" sizes="(min-width: 1440px) 1296px, 90vw" width="2400" height="960">
-    <img src="/assets/home-cast-b/tall.webp" alt="Five block figures cast long shadows. One strides past, two carry blocks, and one walks away into a lit doorway." width="840" height="840" fetchpriority="high">
-  </picture>
+  <section class="room">
+    <img class="logo" src="/assets/logo/lilo-logo.svg" alt="Lilo" width="1993" height="738">
+    <div class="door">
+      <!-- The door line lives in three places: this h1, meta description and og:description. -->
+      <h1 class="line"><span>Every human will own an agent.</span> <span>How good is yours?</span></h1>
+      <p class="connect"><a href="https://x.com/KnowMoreContext">Your agent, my agent. Let's connect.</a></p>
+    </div>
+    <!-- The picture is drawn by assets/room/source/build.py: wide.svg, and tall.svg for phones. -->
+    <picture class="scene">
+      <source media="(max-width: 679px), (max-aspect-ratio: 4 / 5)" srcset="/assets/room/tall.svg" width="390" height="630">
+      <img src="/assets/room/wide.svg" alt="A tall figure strides in front, hands clasped behind its back. Behind it, one figure hands a block to another, and five small figures stand on a ledge further back." width="1440" height="900" fetchpriority="high">
+    </picture>
+  </section>
 </main>
 </body>
 </html>

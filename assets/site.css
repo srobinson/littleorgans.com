@@ -1,4 +1,4 @@
-/* littleorgans.com: the door and the cast. */
+/* littleorgans.com: the door and its room. */
 @font-face {
   font-family: "Barlow Semi Condensed";
   font-weight: 600;
@@ -23,9 +23,7 @@
 :root {
   --ink: #16140f;
   --paper: #f1f1ee;
-  --edge: clamp(24px, 5vw, 72px);
   --body: 1.125rem;
-  --say: clamp(2.125rem, 3.45vw, 3.125rem);
 }
 
 * {
@@ -41,9 +39,6 @@ html {
 }
 
 body {
-  max-width: 1440px;
-  margin-inline: auto;
-  padding: clamp(40px, 4vw, 56px) var(--edge) 24px;
   font: 400 var(--body) / 1.4 Barlow, sans-serif;
 }
 
@@ -73,71 +68,103 @@ a:focus-visible {
   outline-offset: 4px;
 }
 
-.logo {
+/* ---------- The room: one 1440 x 900 composition, scaled whole to the screen ----------
+   Every length inside is in cqw of the room, so words and picture keep their places:
+   1cqw is 14.4 px at 1440. The edge is the picture's 96 px margin. */
+.room {
+  --edge: 6.667cqw;
+  position: relative;
+  width: min(100%, 160svh);
+  aspect-ratio: 1440 / 900;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.scene,
+.scene img {
+  position: absolute;
+  inset: 0;
   display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.logo {
+  position: absolute;
+  top: 3.889cqw;
+  left: var(--edge);
   width: auto;
-  height: clamp(56px, 5vw, 72px);
+  height: max(24px, 3.333cqw);
+}
+
+.door {
+  position: absolute;
+  top: 3.889cqw;
+  right: var(--edge);
 }
 
 .line {
-  margin-block-start: 32px; /* Logo clear space: at least .42 of its height. */
-  margin-inline-start: -.037em; /* The Y's side bearing. */
-  font: 600 var(--say) / 1.04 "Barlow Semi Condensed", sans-serif;
+  margin-inline-start: -.037em; /* The E's side bearing. */
+  font: 600 3.194cqw / 1.04 "Barlow Semi Condensed", sans-serif;
   letter-spacing: -.005em;
-  text-wrap: balance;
 }
 
 .line span {
+  display: block;
   white-space: nowrap; /* Break only between the two sentences. */
 }
 
 .connect {
-  margin-block-start: 4px;
-  margin-inline-start: -.037em; /* The Y's side bearing. */
+  margin-block-start: .4cqw;
+  font-size: max(1rem, 1.389cqw);
 }
 
-.cast {
-  display: block;
-  margin-block-start: 24px;
-}
-
-.cast img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-@media (max-width: 679px) {
-  :root {
-    /* The first sentence of the line, about 12.3em, fits on one row. */
-    --say: min(2.125rem, calc((100vw - 2 * var(--edge)) / 12.4));
-  }
-
-  body {
-    display: grid;
-    max-width: 500px;
-    min-height: 100svh;
-    padding-block-start: clamp(48px, 8svh, 72px);
-    padding-block-end: 12px;
-  }
-
-  main {
+/* ---------- Phones and tall screens: the words first, the tall picture under them ---------- */
+@media (max-width: 679px), (max-aspect-ratio: 4 / 5) {
+  .room {
+    --edge: 24px;
     display: flex;
     flex-direction: column;
-    min-width: 0;
+    width: 100%;
+    height: 100svh;
+    aspect-ratio: auto;
+    padding-block-start: 32px;
+  }
+
+  .logo,
+  .door {
+    position: static;
   }
 
   .logo {
     align-self: flex-start;
+    height: 40px;
+    margin-inline-start: var(--edge);
+  }
+
+  .door {
+    margin: 24px var(--edge) 0;
   }
 
   .line {
-    margin-block-start: 24px;
+    /* The first sentence, about 12.3em, fits on one row. */
+    font-size: min(2.125rem, calc((100vw - 2 * var(--edge)) / 12.4));
   }
 
-  .cast {
-    align-self: center;
-    width: min(100vw, 500px);
-    margin-block-start: auto;
+  .connect {
+    margin-block-start: 4px;
+    font-size: var(--body);
+  }
+
+  .scene {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin-block-start: 8px;
+  }
+
+  .scene img {
+    object-fit: contain;
+    object-position: 0 100%; /* Shadows run off the left edge: keep that edge on the screen's. */
   }
 }
