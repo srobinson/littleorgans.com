@@ -17,8 +17,8 @@ Every line on the page, first screen included, with the owner message or documen
 
 ## Under the picture: his two lines
 
-4. "We're building access to super intelligence in a way that's reliable and repeatable."
-   - His wording, set by owner steer `014a81c1` (2026-11-29): the lines under the picture are exactly these two. It rests on his `17463fe8` (2026-11-28 11:20 UTC, LILOBRAND, OW "What he builds: the system"), whose sentence goes on "and something that you can have confidence in so you can spend your money in it and know what value is going to get returned for you".
+4. "We're building access to super intelligence in a way that's reliable, repeatable and sustainable."
+   - His words. Owner, 2026-11-29, `53e4ab65`.
 
 5. "You create, you steer, we deliver."
    - His words. Owner, 2026-11-29, `4cd34de6`.
