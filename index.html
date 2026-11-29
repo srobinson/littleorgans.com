@@ -26,9 +26,11 @@
       <!-- The door line lives in four places: this h1, title, meta description and og:description. -->
       <h1 class="line"><span>Your agent, my agent.</span> <span>Let's connect.</span></h1>
     </div>
-    <!-- The picture is drawn by assets/room/source/build.py: wide.svg, and tall.svg for phones. -->
+    <!-- The picture is drawn by assets/room/source/build.py: wide.svg, and on portrait screens (site.css) tall.svg, short.svg or square.svg, the lower the screen. -->
     <picture class="scene">
-      <source media="(max-width: 679px), (max-aspect-ratio: 4 / 5)" srcset="/assets/room/tall.svg" width="390" height="630">
+      <source media="(max-width: 679px) and (max-aspect-ratio: 1 / 1) and (min-aspect-ratio: 3 / 5), (max-aspect-ratio: 4 / 5) and (min-aspect-ratio: 3 / 5)" srcset="/assets/room/square.svg" width="390" height="430">
+      <source media="(max-width: 679px) and (max-aspect-ratio: 1 / 1) and (min-aspect-ratio: 13 / 25), (max-aspect-ratio: 4 / 5) and (min-aspect-ratio: 13 / 25)" srcset="/assets/room/short.svg" width="390" height="490">
+      <source media="(max-width: 679px) and (max-aspect-ratio: 1 / 1), (max-aspect-ratio: 4 / 5)" srcset="/assets/room/tall.svg" width="390" height="630">
       <img src="/assets/room/wide.svg" alt="A tall figure strides in front, hands clasped behind its back. Behind it, one figure hands a block to another, and five small figures stand on a ledge further back." width="1440" height="900" fetchpriority="high">
     </picture>
   </section>
@@ -44,7 +46,7 @@
         <p>Like organs in a body.</p>
       </li>
       <li>
-        <img src="/assets/room/briefing.svg" alt="" width="230" height="162">
+        <img src="/assets/room/briefing.svg" alt="" width="228" height="162">
         <h2>A briefing first.</h2>
         <p>The right context at the right time.</p>
       </li>
