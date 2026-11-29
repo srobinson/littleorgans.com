@@ -20,8 +20,8 @@ Every line on the page, first screen included, with the owner message or documen
 4. "We're building access to super intelligence in a way that's reliable and repeatable."
    - His wording, set by owner steer `014a81c1` (2026-11-29): the lines under the picture are exactly these two. It rests on his `17463fe8` (2026-11-28 11:20 UTC, LILOBRAND, OW "What he builds: the system"), whose sentence goes on "and something that you can have confidence in so you can spend your money in it and know what value is going to get returned for you".
 
-5. "Your role as a human is to direct."
-   - His words, verbatim sentence, owner `c8d855a6` (2026-11-17 16:50 UTC, OW "What he builds: the system"): "Your role as a human is to direct. You're like a director, like a film director." Kept under the picture by `014a81c1`.
+5. "You create, you steer, we deliver."
+   - His words. Owner, 2026-11-29, `4cd34de6`.
 
 ## Second screen
 
