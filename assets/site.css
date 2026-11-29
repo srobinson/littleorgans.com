@@ -70,14 +70,21 @@ a:focus-visible {
 
 /* ---------- The room: one 1440 x 900 composition, scaled whole to the screen ----------
    Every length inside is in cqw of the room, so words and picture keep their places:
-   1cqw is 14.4 px at 1440. The edge is the picture's 96 px margin. */
-.room {
-  --edge: 6.667cqw;
-  position: relative;
+   1cqw is 14.4 px at 1440. The edge is the picture's 96 px margin. The words below share it. */
+main {
   width: min(100%, 160svh);
-  aspect-ratio: 1440 / 900;
   margin-inline: auto;
   container-type: inline-size;
+}
+
+.room,
+.words {
+  --edge: 6.667cqw;
+}
+
+.room {
+  position: relative;
+  aspect-ratio: 1440 / 900;
 }
 
 .scene,
@@ -119,10 +126,59 @@ a:focus-visible {
   font-size: max(1rem, 1.389cqw);
 }
 
+/* ---------- Below the room: four lines and the way in ---------- */
+.words {
+  padding: 6.667cqw var(--edge) 8.333cqw;
+  font-size: max(var(--body), 1.667cqw);
+  line-height: 1.45;
+}
+
+.words p a {
+  display: inline; /* A link inside a line of text keeps the line's rhythm. */
+  min-height: 0;
+}
+
+.words .talk {
+  margin-block-start: 1.111cqw;
+}
+
+.words .talk a {
+  display: inline-flex;
+  gap: .35em;
+  min-height: 44px;
+}
+
+.talk svg {
+  width: .8em;
+  height: .8em;
+  flex: none;
+}
+
 /* ---------- Phones and tall screens: the words first, the tall picture under them ---------- */
 @media (max-width: 679px), (max-aspect-ratio: 4 / 5) {
-  .room {
+  main {
+    width: 100%;
+  }
+
+  .room,
+  .words {
     --edge: 24px;
+  }
+
+  .words {
+    padding-block: 48px 56px;
+    font-size: var(--body);
+  }
+
+  .words p + p {
+    margin-block-start: 10px; /* Lines wrap here: a step between them keeps each one whole. */
+  }
+
+  .words .talk {
+    margin-block-start: 20px;
+  }
+
+  .room {
     display: flex;
     flex-direction: column;
     width: 100%;
