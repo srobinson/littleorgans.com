@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "rm -rf dist && mkdir -p dist/assets && cp -R writing index.html favicon.ico dist/ && cd assets && out=../dist/assets && cp -R fonts logo site.css writing.css \"$out/\" && mkdir \"$out/room\" && cp room/*.svg \"$out/room/\" && rm -f ../dist/writing/sources.md",
+  "buildCommand": "rm -rf dist && mkdir -p dist/assets && cp -R writing index.html favicon.ico dist/ && cd assets && out=../dist/assets && cp -R fonts logo share site.css writing.css $out/ && mkdir $out/room && cp room/*.svg $out/room/ && rm -f ../dist/writing/sources.md",
   "outputDirectory": "dist",
   "git": {
     "deploymentEnabled": {
