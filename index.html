@@ -84,11 +84,15 @@
   const status = panel.querySelector(".give-status");
   let opener = null;
   let revert = 0;
+  // Each Copy press and each close starts a new attempt; a clipboard answer for an older one changes nothing.
+  let attempt = 0;
 
   const resetCopy = () => {
+    attempt += 1;
     clearTimeout(revert);
     copy.textContent = "Copy";
     status.textContent = "";
+    return attempt;
   };
 
   const close = () => {
@@ -125,21 +129,24 @@
   talk.replaceWith(disclose(talk, (p) => talkLine.after(p)));
 
   copy.addEventListener("click", async () => {
-    resetCopy();
+    const mine = resetCopy();
     try {
       await navigator.clipboard.writeText(line.textContent);
     } catch {
       // No clipboard: select the line so the visitor can copy it themselves.
-      getSelection().selectAllChildren(line);
+      if (mine === attempt) getSelection().selectAllChildren(line);
       return;
     }
+    if (mine !== attempt) return;
     copy.textContent = "Copied";
     status.textContent = "Copied";
     revert = setTimeout(resetCopy, 3000);
   });
 
+  // Escape closes only from the button that opened the panel or from inside it.
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !opener) return;
+    if (event.target !== opener && !panel.contains(event.target)) return;
     const back = opener;
     close();
     back.focus();
