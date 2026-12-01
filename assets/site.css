@@ -237,8 +237,12 @@ main {
   user-select: all;
 }
 
+/* The address whole and the second sentence on its own line; each breaks inside only when it no
+   longer fits the line on its own, the address first after its slash (index.html's wbr). */
 .give-line span {
-  white-space: nowrap; /* The address whole; the second sentence on its own line. */
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .give-copy {
