@@ -34,7 +34,15 @@
     <img class="logo" src="/assets/logo/lilo-logo.svg" alt="Lilo" width="1993" height="738">
     <div class="door">
       <!-- The door line lives in four places: this h1, title, meta description and og:description. -->
-      <h1 class="line"><span>Your agent, my agent.</span> <span>Let's connect.</span></h1>
+      <h1 class="line"><span>Your agent, my agent.</span> <span id="lets-connect">Let's connect.</span></h1>
+      <!-- The line for your agent, as lilo-agent's /connect gives it. The script below opens it from "Let's connect." and "Talk to my agent"; without scripts, Talk to my agent goes to /connect. -->
+      <div class="give" id="give" hidden>
+        <p class="give-label">Give your agent this line.</p>
+        <p class="give-line">Leave Lilo a note from me at <span>https://littleorgans.com/connect.</span> <span>Ask me what to say first.</span></p>
+        <button class="give-copy" type="button">Copy</button>
+        <a class="give-how" href="/connect">How it works</a>
+        <span class="give-status" role="status"></span>
+      </div>
     </div>
     <!-- The picture is drawn by assets/room/source/build.py: wide.svg, and on portrait screens (site.css) tall.svg, short.svg or square.svg, the lower the screen. -->
     <picture class="scene">
@@ -62,9 +70,81 @@
       </li>
     </ul>
     <div class="connect">
-      <p class="talk"><a href="https://x.com/KnowMoreContext">Talk to my agent<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="miter" aria-hidden="true"><path d="M1 8h13M9 3l5 5-5 5"/></svg></a></p>
+      <p class="talk"><a id="talk" href="/connect">Talk to my agent<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="miter" aria-hidden="true"><path d="M1 8h13M9 3l5 5-5 5"/></svg></a></p>
     </div>
   </section>
 </main>
+<script>
+// "Let's connect." and "Talk to my agent" become disclosure buttons for one panel, which opens under the one pressed.
+(() => {
+  "use strict";
+  const panel = document.getElementById("give");
+  const line = panel.querySelector(".give-line");
+  const copy = panel.querySelector(".give-copy");
+  const status = panel.querySelector(".give-status");
+  let opener = null;
+  let revert = 0;
+
+  const resetCopy = () => {
+    clearTimeout(revert);
+    copy.textContent = "Copy";
+    status.textContent = "";
+  };
+
+  const close = () => {
+    panel.hidden = true;
+    opener.setAttribute("aria-expanded", "false");
+    opener = null;
+    resetCopy();
+  };
+
+  // Swaps a phrase's contents into a button; `place` puts the panel just after it.
+  const disclose = (phrase, place) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-controls", panel.id);
+    button.append(...phrase.childNodes);
+    button.addEventListener("click", () => {
+      const reopen = opener !== button;
+      if (opener) close();
+      if (!reopen) return;
+      place(panel);
+      panel.hidden = false;
+      panel.scrollIntoView({ block: "nearest" });
+      button.setAttribute("aria-expanded", "true");
+      opener = button;
+    });
+    return button;
+  };
+
+  const door = document.getElementById("lets-connect");
+  door.append(disclose(door, (p) => door.closest("h1").after(p)));
+  const talk = document.getElementById("talk");
+  const talkLine = talk.parentElement;
+  talk.replaceWith(disclose(talk, (p) => talkLine.after(p)));
+
+  copy.addEventListener("click", async () => {
+    resetCopy();
+    try {
+      await navigator.clipboard.writeText(line.textContent);
+    } catch {
+      // No clipboard: select the line so the visitor can copy it themselves.
+      getSelection().selectAllChildren(line);
+      return;
+    }
+    copy.textContent = "Copied";
+    status.textContent = "Copied";
+    revert = setTimeout(resetCopy, 3000);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !opener) return;
+    const back = opener;
+    close();
+    back.focus();
+  });
+})();
+</script>
 </body>
 </html>

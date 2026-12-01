@@ -47,7 +47,8 @@ body {
   color: var(--paper);
 }
 
-a {
+a,
+.talk button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -59,11 +60,25 @@ a {
 }
 
 a:hover,
-a:active {
+a:active,
+button:hover,
+button:active {
   text-decoration-thickness: 2px;
 }
 
-a:focus-visible {
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+a:focus-visible,
+button:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 4px;
 }
@@ -121,6 +136,18 @@ main {
   white-space: nowrap; /* Break only between the two sentences. */
 }
 
+/* "Let's connect." opens the line for your agent; a hairline says it can be pressed. */
+.line button {
+  text-decoration: underline .03em;
+  text-underline-offset: .12em;
+}
+
+.line button:hover,
+.line button:active,
+.line button[aria-expanded="true"] {
+  text-decoration-thickness: .06em;
+}
+
 /* ---------- Below the room: two lines, two ideas, what comes next and the way in ---------- */
 .words {
   padding: 6.667cqw var(--edge) 8.333cqw;
@@ -155,7 +182,8 @@ main {
   margin-block-end: 2.222cqw;
 }
 
-.ideas h2 {
+.ideas h2,
+.give-label {
   font: 600 1em / 1.3 "Barlow Semi Condensed", sans-serif;
 }
 
@@ -167,7 +195,8 @@ main {
   margin-block-start: .556cqw;
 }
 
-.words .talk a {
+.words .talk a,
+.words .talk button {
   display: inline-flex;
   gap: .35em;
   min-height: 44px;
@@ -177,6 +206,92 @@ main {
   width: .8em;
   height: .8em;
   flex: none;
+}
+
+/* Open, the arrow turns down to the line it opened. */
+.talk [aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+
+/* ---------- The line for your agent: one panel, under "Let's connect." or "Talk to my agent" ----------
+   Copy sits where a code block keeps it, top right, which keeps the panel short. */
+.give {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 1em;
+  max-width: 16em; /* Just wider than the address, so Copy closes the block. */
+  margin-block-start: 1.111cqw;
+  scroll-margin-block-end: 48px;
+}
+
+.give[hidden] {
+  display: none;
+}
+
+/* In the room, the panel hangs under the headline at its width, in the sky above the figures.
+   It scales with the room down to a 16 px floor at a 1280 room; in a smaller room it covers
+   part of the picture, so it gets a ground of its own there. */
+.door {
+  z-index: 1;
+}
+
+.door .give {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max(100%, 17.5em);
+  max-width: none;
+  font-size: max(1rem, 1.25cqw);
+}
+
+@container (max-width: 1279px) {
+  .door .give {
+    padding: .25em .75em .5em;
+    border: 1px solid;
+    background: var(--paper);
+  }
+}
+
+.give-line {
+  grid-column: 1 / -1;
+  user-select: all;
+}
+
+.give-line span {
+  white-space: nowrap; /* The address whole; the second sentence on its own line. */
+}
+
+.give-copy {
+  grid-area: 1 / 2;
+  justify-self: end;
+  min-width: 4.5em;
+  min-height: 44px;
+  padding-inline: .75em;
+  border: 1px solid;
+  text-align: center;
+  font-weight: 500;
+}
+
+/* Its border doubles, as a link's underline does; only under a pointer, so a tapped Copy shows no stuck hover. */
+@media (hover: hover) {
+  .give-copy:hover {
+    box-shadow: inset 0 0 0 1px;
+  }
+}
+
+.give-how {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.give-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ---------- Portrait phones and tall screens: the words first, the picture under them ----------
@@ -214,6 +329,20 @@ main {
 
   .words .talk {
     margin-block-start: 4px;
+  }
+
+  .give {
+    max-width: none;
+    margin-block-start: 16px;
+  }
+
+  .door .give {
+    position: static;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--body);
   }
 
   .room {
