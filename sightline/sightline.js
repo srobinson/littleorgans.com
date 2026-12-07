@@ -81,7 +81,7 @@
     }
     // past the end the lens keeps drifting back a little as the thesis rises
     var last = PATH[PATH.length - 1].lens, over = s - END;
-    return { x: last.x, y: last.y + over * 1.5, z: last.z + over * 5, fov: last.fov, horizon: last.horizon };
+    return { x: last.x, y: last.y + over * 0.8, z: last.z + over * 4, fov: last.fov, horizon: last.horizon };
   }
 
   // ── Page ────────────────────────────────────────────────────────────────
@@ -90,7 +90,10 @@
     stage: document.getElementById('stage'), show: document.getElementById('show'),
     top: document.getElementById('top'), tags: document.getElementById('tags')
   };
-  el.show.style.height = ((END + 1) * 100).toFixed(0) + 'vh';
+  // the stage holds the unit while the thesis rises over its floor (sightline.css .words), then both go up together
+  var RISE = 0.6;
+  el.show.style.height = ((END + 1 + RISE) * 100).toFixed(0) + 'vh';
+  document.querySelector('main').style.marginTop = (-RISE * 100) + 'vh';
 
   function tag(b, unit) {
     var d = document.createElement('div');
@@ -165,7 +168,7 @@
     H.render({ x: lens.x, y: lens.y, z: lens.z, fov: lens.fov, horizon: lens.horizon, reveal: hold ? 0 : smooth(state.turn * 1.15), t: sec, moves: moves });
 
     // the first view's words: ink on the paper, paper on the room, then away as the walk begins
-    var onRoom = smooth((state.turn - 0.2) / 0.5);
+    var onRoom = state.turn >= 0.36 ? 1 : 0;   // the brand's two colours only: ink on paper, then paper once the room is behind them
     el.top.style.setProperty('--on-room', onRoom.toFixed(3));
     el.top.style.opacity = (1 - smooth((s - 0.08) / 0.4)).toFixed(3);
     el.top.style.visibility = s > 0.5 ? 'hidden' : 'visible';

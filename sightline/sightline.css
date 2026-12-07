@@ -100,8 +100,12 @@ html {
   margin-inline: auto;
 }
 
-/* The thesis rises over the Hall's floor as the pin lets go. */
-.words {
+/* The thesis rises over the Hall's floor while the stage still holds the unit (sightline.js RISE). */
+main {
   position: relative;
+  z-index: 1;
+}
+
+.words {
   background: var(--paper);
 }
