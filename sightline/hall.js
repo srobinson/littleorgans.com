@@ -668,6 +668,7 @@
 
   window.SightlineHall = {
     DIM: DIM, BAYS: BAYS, init: init, adoptNext: adoptNext, resize: resize, render: render, project: project,
-    giants: function () { return bays.map(function (b) { return { name: b.def.key, real: b.real, placeholder: !b.real }; }); }
+    giants: function () { return bays.map(function (b) { return { name: b.def.key, real: b.real, placeholder: !b.real }; }); },
+    giantObject: function (k) { return bays[k].giant.object; }   // for checks: the giant's own pose
   };
 })();
