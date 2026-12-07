@@ -350,17 +350,14 @@
     return { texture: texture, box: [x0, y0, w, h] };
   }
 
-  function eyeOn(headMesh, eye, toFigure, frame) {
+  // the sheets and paint for one giant's eye, made once: laying a sheet casts a ray per point
+  function eyeSheets(headGeometry, eye, toFigure, frame) {
     var open = eyePaint(eye, false), shut = eyePaint(eye, true), box = open.box;
-    var material = new T.MeshStandardMaterial({
-      map: open.texture, alphaTest: 0.5, roughness: 0.42, metalness: 0,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
-    });
-    var caster = new T.Raycaster(), group = new T.Group();
-    var surface = new T.Mesh(headMesh.geometry);         // the head in its own frame
+    var caster = new T.Raycaster();
+    var surface = new T.Mesh(headGeometry);         // the head in its own frame
     surface.updateMatrixWorld(true);
     var a = toFigure(box[0], box[1] + box[3]), b = toFigure(box[0] + box[2], box[1]);
-    [1, -1].forEach(function (side) {
+    var sheets = [1, -1].map(function (side) {
       var sheet = new T.PlaneGeometry(b.x - a.x, b.y - a.y, 64, 24);
       sheet.translate((a.x + b.x) / 2 - frame.x, (a.y + b.y) / 2 - frame.y, 0);
       var p = sheet.attributes.position;
@@ -371,11 +368,24 @@
       }
       if (side < 0) sheet.setIndex(Array.from(sheet.index.array).reverse());      // faces out on the far side
       sheet.computeVertexNormals();
+      return sheet;
+    });
+    return { sheets: sheets, open: open.texture, shut: shut.texture };
+  }
+
+  // one giant's eye: its own material, so each giant blinks on his own
+  function eyeOn(made) {
+    var material = new T.MeshStandardMaterial({
+      map: made.eye.open, alphaTest: 0.5, roughness: 0.42, metalness: 0,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    });
+    var group = new T.Group();
+    made.eye.sheets.forEach(function (sheet) {
       var mesh = new T.Mesh(sheet, material);
       mesh.castShadow = false; mesh.receiveShadow = false;      // just proud of the head: its own shadow would cover it
       group.add(mesh);
     });
-    return { group: group, shut: function (closed) { material.map = closed ? shut.texture : open.texture; } };
+    return { group: group, shut: function (closed) { material.map = closed ? made.eye.shut : made.eye.open; } };
   }
 
   // ── The rig (cast.js): keyed tracks and the idle stir ──────────────────────
@@ -451,7 +461,7 @@
     var root = new T.Group();             // leans, sinks, breathes and turns about the feet
     root.matrixAutoUpdate = false;
     object.add(root);
-    var nodes = {}, meshes = {};
+    var nodes = {};
     made.parts.forEach(function (part) {
       var node = new T.Group(), up = part.parent ? made.parts.filter(function (q) { return q.name === part.parent; })[0] : null;
       node.position.set(part.pivot[0] - (up ? up.pivot[0] : 0), part.pivot[1] - (up ? up.pivot[1] : 0), part.z);
@@ -460,13 +470,13 @@
       node.add(mesh);
       (up ? nodes[up.name] : root).add(node);
       nodes[part.name] = node;
-      meshes[part.name] = mesh;
     });
 
     var eye = null;
     if (sculpt.eye) {
       var host = made.parts.filter(function (q) { return q.name === sculpt.eye.part; })[0];
-      eye = eyeOn(meshes[host.name], sculpt.eye, made.toFigure, { x: host.pivot[0], y: host.pivot[1], m: made.m });
+      made.eye = made.eye || eyeSheets(host.geometry, sculpt.eye, made.toFigure, { x: host.pivot[0], y: host.pivot[1], m: made.m });
+      eye = eyeOn(made);
       nodes[host.name].add(eye.group);
     }
 
