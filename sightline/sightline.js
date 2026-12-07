@@ -42,8 +42,8 @@
   var UNIT_FROM = 6.2;                                          // the four begin to share the frame
 
   var BEAT = {
-    turnWait: 350,      // ms after the first frame before the turn
-    turn: 1700,         // ms: flat picture to deep hall
+    turnWait: 600,      // ms after the first frame before the turn: the home reads first
+    turn: 1900,         // ms: flat picture to deep hall
     move: 1500,         // ms: a giant's move, rest to held
     release: 1100,      // ms: back to rest once the lens has gone
     stagger: 380,       // ms between the four in the unit
@@ -53,10 +53,10 @@
 
   // Labels: where each name sits in its bay at the stop (metres from the bay centre), and under the bay in the unit.
   var TAG_AT = [
-    { x: -9.4, y: 6.8, z: 6.6 },
-    { x: -9.6, y: 6.2, z: 6.6 },
-    { x: -9.6, y: 6.2, z: 6.6 },
-    { x: -9.4, y: 6.8, z: 6.6 }
+    { x: -8.6, y: 7.2, z: 2 },
+    { x: -8.8, y: 6.6, z: 2 },
+    { x: -8.8, y: 6.6, z: 2 },
+    { x: -8.6, y: 7.2, z: 2 }
   ];
   var TAG_UNIT = { z: 2.5, below: 30 };   // x from the plinth front, height from a floor point nearer the lens
 
@@ -126,7 +126,11 @@
   function tick(dt) {
     clock.t += dt;
     var now = clock.t, sec = now / 1000;
-    if (state.started < 0) state.started = now;
+    // the giants are built while the first view holds, one a frame, Kern before the first; the turn waits for them
+    if (state.started < 0) {
+      if (H.adoptNext()) return H.render(firstView(now));
+      state.started = now;
+    }
 
     // the scroll, followed softly
     var target = scrollScreens();
@@ -169,15 +173,20 @@
     placeTags(s, lens);
   }
 
+  function firstView(now) {
+    return { x: FIRST.x, y: FIRST.y, z: FIRST.z, fov: FIRST.fov, horizon: FIRST.horizon, reveal: 0, t: now / 1000, moves: [0, 0, 0, 0] };
+  }
+
   function placeTags(s, lens) {
     var u = smooth((s - UNIT_FROM) / 0.6);
     var after = smooth((state.turn - 0.7) / 0.3);
+    var walk = 1 - smooth((s - STOPS[N - 1][1] - 0.05) / 0.3);   // the stop names go as the lens pulls back
     BAYS.forEach(function (b, k) {
       var x = k * P;
       // at his stop: the name in the open space beside him, shown while the lens is near
       var near = 1 - smooth((Math.abs(lens.x - x - 1.2) - 5) / 4);
       var a = TAG_AT[k], p = H.project(x + a.x, a.y, a.z);
-      var o = near * after * (1 - u);
+      var o = near * after * walk * smooth((p.x - 24) / 90) * smooth((geo.W - 260 - p.x) / 90);   // gone before an edge cuts it
       place(tags[k].stop, p, o, false);
       // in the unit: under his bay
       var q = H.project(x, 0, TAG_UNIT.z);
@@ -213,6 +222,7 @@
   function start() {
     H.init(el.stage);
     measure();
+    H.adoptNext();   // Kern, for the first picture
     state.s = scrollScreens();
     clock.last = performance.now();
     raf = window.requestAnimationFrame(frame);
@@ -223,7 +233,7 @@
     capture: function (on) { clock.manual = on !== false; },
     tick: function (dt, times) { for (var i = 0; i < (times || 1); i++) tick(dt); return clock.t; },
     settle: function () { state.s = scrollScreens(); },
-    pointer: function (x, y) { pointer.tx = pointer.x = x; pointer.ty = pointer.y = y; },
+    pointer: function (x, y, now) { pointer.tx = x; pointer.ty = y; if (now) { pointer.x = x; pointer.y = y; } },
     state: function () {
       return { time: clock.t, s: state.s, turn: state.turn, moves: state.moves.map(function (m) { return m.v; }), giants: H.giants(), end: END };
     },

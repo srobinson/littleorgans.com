@@ -303,10 +303,11 @@
         '  if (uReveal < 1.0) {',
         '    float m = texture2D(tFlat, vUv).r;',
         '    vec3 paper = mix(uPaper, uInk, m);',
+        // the room closes in from the edges; the lit cloth behind him, nearly paper already, comes last
         '    float lum = dot(col, vec3(0.299, 0.587, 0.114));',
-        '    float d = length(q * vec2(1.6, 1.0));',
-        '    float r = clamp(uReveal * 2.4 - (1.0 - d) * 0.9 - lum * 0.5, 0.0, 1.0);',
-        '    col = mix(paper, col, r * r * (3.0 - 2.0 * r));',
+        '    float d = length(q * vec2(1.25, 1.0)) / 0.8;',
+        '    float front = uReveal * 1.7 - 0.25 - (1.0 - d) * 0.9 - lum * 0.35;',
+        '    col = mix(paper, col, smoothstep(0.0, 0.3, front));',
         '  }',
         '  gl_FragColor = vec4(col, 1.0);',
         '}'
@@ -498,22 +499,27 @@
     bay.group.add(fig.object);
   }
 
-  // Swap in each giant as figures delivers him.
-  function adopt() {
+  // Swap in the next giant figures has built, one per call. Building one costs the main thread
+  // dearly, so sightline.js calls this only while the first view holds, never mid walk.
+  // Returns false once nothing is left to place.
+  function adoptNext() {
     var F = window.SightlineFigures;
-    if (!F) return;
-    bays.forEach(function (bay) {
-      if (bay.real || bay.failed) return;
+    if (!F) return false;
+    for (var i = 0; i < bays.length; i++) {
+      var bay = bays[i];
+      if (bay.real || bay.failed) continue;
       var ready = false;
       try { ready = F.ready(bay.def.key); } catch (e) { ready = false; }
-      if (!ready) return;
+      if (!ready) { bay.failed = true; continue; }   // not built in this load: his placeholder stays
       try {
         setGiant(bay, F.create(bay.def.key), true);
       } catch (e) {
         console.error('Sightline: could not place ' + bay.def.key, e);
-        bay.failed = true;   // keep the placeholder; do not try every frame
+        bay.failed = true;
       }
-    });
+      return true;
+    }
+    return false;
   }
 
   // ── Frame ───────────────────────────────────────────────────────────────
@@ -533,7 +539,6 @@
 
   // view: { x, y, z, fov, horizon, reveal, t, moves: [4] }
   function render(view) {
-    adopt();
     life(view.t);
     bays.forEach(function (bay, k) { bay.giant.update(view.t, view.moves[k] || 0); });
 
@@ -662,7 +667,7 @@
   }
 
   window.SightlineHall = {
-    DIM: DIM, BAYS: BAYS, init: init, resize: resize, render: render, project: project,
+    DIM: DIM, BAYS: BAYS, init: init, adoptNext: adoptNext, resize: resize, render: render, project: project,
     giants: function () { return bays.map(function (b) { return { name: b.def.key, real: b.real, placeholder: !b.real }; }); }
   };
 })();
