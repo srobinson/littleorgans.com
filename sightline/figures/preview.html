@@ -1,0 +1,244 @@
+<!doctype html>
+<!-- Sightline figures: one giant, turning and trucked past, under one warm key and one coloured rim.
+     ?fig=kern                          the loop: a turntable, then a sideways truck, his move every few seconds
+     &view=truck&u=0..1                 held on the truck, 35 degrees left of his axis (0) to 35 right (1)
+     &view=orbit&deg=90                 held at an angle round him (0 front, 90 his right side, 180 back)
+     &view=compare                      the Hall's front beside his, through the same lens
+     &move=0..1  &t=seconds             his move, and the clock, held (else they run)
+     &rim=2fb8ff                        the rim light's colour
+     &dist=8&look=12                    a closer look at the cut, with view=orbit
+     &wire=1                            the triangulation drawn over him -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sightline figures</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #16140f; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .tag { position: fixed; bottom: 28px; font: 500 13px/1 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #f1f1ee; opacity: 0.7; transform: translateX(-50%); }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<script src="../lib/three.min.js"></script>
+<script>document.write('<script src="figures.js?v=' + Date.now() + '"><\/script>');</script>
+<script>
+(function () {
+  'use strict';
+  var T = window.THREE, F = window.SightlineFigures;
+  var q = new URLSearchParams(location.search);
+  var name = q.get('fig') || 'kern', view = q.get('view') || 'loop';
+  var heldMove = q.has('move') ? parseFloat(q.get('move')) : null;
+  var heldT = q.has('t') ? parseFloat(q.get('t')) : null;
+
+  // the Hall's lens (hall-3d js/world.js DIM, render): 30 m out, 0.6 m off the floor, 22.4 m of
+  // height seen at 30 m, eye level 74.2% of the way down the frame, verticals vertical
+  var LENS = { camZ: 30, eye: 0.6, frame: 22.4, horizon: 0.742, plinth: 1.1 };
+
+  var canvas = document.getElementById('view');
+  var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+
+  function stage() {
+    var scene = new T.Scene();
+    // a warm room behind him, darker overhead
+    var sky = document.createElement('canvas');
+    sky.width = 4; sky.height = 256;
+    var c = sky.getContext('2d'), grad = c.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#191612'); grad.addColorStop(0.7, '#3a322a'); grad.addColorStop(1, '#2a241e');
+    c.fillStyle = grad; c.fillRect(0, 0, 4, 256);
+    scene.background = new T.CanvasTexture(sky);
+    scene.background.colorSpace = T.SRGBColorSpace;
+
+    var floor = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshStandardMaterial({ color: 0x1f1b17, roughness: 0.92 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    var plinth = new T.Mesh(new T.BoxGeometry(10.6, LENS.plinth, 4.6), new T.MeshStandardMaterial({ color: 0x2e2b27, roughness: 0.85 }));
+    plinth.position.set(1.2, LENS.plinth / 2, 0);
+    plinth.castShadow = plinth.receiveShadow = true;
+    scene.add(plinth);
+
+    // one warm key, high and to the front left; one coloured rim, behind and to the right
+    var key = new T.DirectionalLight(0xffd3a3, 6.5);
+    key.position.set(-7, 26, 30);
+    key.target.position.set(1.5, 7, 0);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = -13; key.shadow.camera.right = 13; key.shadow.camera.top = 14; key.shadow.camera.bottom = -12;
+    key.shadow.camera.near = 5; key.shadow.camera.far = 80;
+    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
+    scene.add(key, key.target);
+    var rim = new T.SpotLight(new T.Color('#' + (q.get('rim') || '2fb8ff')), 420, 40, 0.34, 0.6, 1);
+    rim.position.set(20, 16, -18);
+    rim.target.position.set(1.5, 7, 0);
+    scene.add(rim, rim.target);
+    return scene;
+  }
+
+  // the Hall front, as the Hall cuts it: each part's outline as a 0.9 m bevelled slab, its painted
+  // texture laid flat over the face (hall-3d js/world.js slabGeometry), at rest
+  function hallFront(art) {
+    var m = art.height_m / art.height, footPx = (art.soles[0][0] + art.soles[art.soles.length - 1][1]) / 2 * art.width;
+    var shapes = [];
+    art.parts.forEach(function (part) {
+      part.shapes.forEach(function (s) {
+        var ring = function (flat) { var r = []; for (var i = 0; i < flat.length; i += 2) r.push(new T.Vector2((flat[i] - footPx) * m, flat[i + 1] * m)); return r; };
+        var shape = new T.Shape(ring(s.outer));
+        s.holes.forEach(function (h) { shape.holes.push(new T.Path(ring(h))); });
+        shapes.push(shape);
+      });
+    });
+    var depth = 0.9 - 0.17;
+    var g = new T.ExtrudeGeometry(shapes, { depth: depth, bevelEnabled: true, bevelThickness: 0.085, bevelSize: 0.085, bevelOffset: -0.034, bevelSegments: 3, curveSegments: 1 });
+    g.translate(0, 0, -depth / 2);
+    var p = g.attributes.position, uv = g.attributes.uv;
+    for (var i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) / m + footPx) / art.width, p.getY(i) / art.height_m);
+    var mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+    var img = new Image();
+    img.onload = function () {
+      // the House lights grade: the lacquer's painted light kept, its hue taken out
+      var cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+      var c = cv.getContext('2d'); c.drawImage(img, 0, 0);
+      var d = c.getImageData(0, 0, cv.width, cv.height), a = d.data;
+      for (var k = 0; k < a.length; k += 4) { var l = (0.3 * a[k] + 0.59 * a[k + 1] + 0.11 * a[k + 2]) * 0.55; a[k] = a[k + 1] = a[k + 2] = l; }
+      c.putImageData(d, 0, 0);
+      var tex = new T.CanvasTexture(cv);
+      tex.colorSpace = T.SRGBColorSpace;
+      mat.map = tex; mat.needsUpdate = true;
+      state.hallReady = true;
+    };
+    img.src = 'hall-' + name + '.webp';
+    var mesh = new T.Mesh(g, mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  var state = { hallReady: view !== 'compare', frames: 0 };
+  var scene = stage(), giant = F.create(name);
+  giant.object.position.y = LENS.plinth;
+  scene.add(giant.object);
+  if (q.has('wire')) giant.object.traverse(function (o) {
+    if (o.isMesh) o.add(new T.LineSegments(new T.WireframeGeometry(o.geometry), new T.LineBasicMaterial({ color: 0xff3366 })));
+  });
+  var centre = new T.Vector3(giant.object.position.x, 0, 0);
+  giant.object.updateMatrixWorld(true);
+  var box = new T.Box3().setFromObject(giant.object);
+  centre.x = (box.min.x + box.max.x) / 2;          // his middle, as the Hall frames him
+
+  var other = null, otherScene = null;
+  if (view === 'compare') {
+    otherScene = stage();
+    other = hallFront(F.hallArt(name));
+    other.position.y = LENS.plinth;
+    otherScene.add(other);
+  }
+
+  var camera = new T.PerspectiveCamera();
+  function lens(aspect) {
+    var near = 1, far = 400, unit = LENS.frame / LENS.camZ * near;
+    camera.projectionMatrix.makePerspective(-unit * aspect / 2, unit * aspect / 2, unit * LENS.horizon, -unit * (1 - LENS.horizon), near, far);
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+  // a truck: along a line 30 m out, turning to keep him; `a` is the angle off his axis
+  function truck(a) {
+    camera.position.set(centre.x + LENS.camZ * Math.tan(a), LENS.eye, LENS.camZ);
+    camera.rotation.set(0, a, 0);
+  }
+  // round him, 30 m out
+  function orbit(a) {
+    if (q.has('dist')) {
+      // a closer look, for checking the cut: `dist` metres out, level with `look`
+      var r = parseFloat(q.get('dist')), y = parseFloat(q.get('look') || '10');
+      camera.position.set(centre.x + r * Math.sin(a), y, r * Math.cos(a));
+      camera.rotation.set(0, a, 0);
+      return;
+    }
+    camera.position.set(centre.x + LENS.camZ * Math.sin(a), LENS.eye, LENS.camZ * Math.cos(a));
+    camera.rotation.set(0, a, 0);
+  }
+
+  var DEG = Math.PI / 180, start = performance.now();
+  var held = {
+    u: q.has('u') ? parseFloat(q.get('u')) : 0.5,
+    deg: q.has('deg') ? parseFloat(q.get('deg')) : 0
+  };
+
+  function size() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    return { w: w, h: h };
+  }
+
+  function draw(t) {
+    var s = size();
+    // his move: held if asked, else he pinches every 7 s and holds it a while
+    var cyc = (t % 7) / 7;
+    var move = heldMove !== null ? heldMove : cyc < 0.15 ? 0 : cyc < 0.5 ? (cyc - 0.15) / 0.35 : cyc < 0.75 ? 1 : 1 - (cyc - 0.75) / 0.25;
+    giant.update(t, move);
+    if (view === 'compare') {
+      var half = Math.floor(s.w / 2);
+      renderer.setScissorTest(true);
+      [[otherScene, 0], [scene, half]].forEach(function (pair) {
+        renderer.setViewport(pair[1], 0, half, s.h);
+        renderer.setScissor(pair[1], 0, half, s.h);
+        lens(half / s.h);
+        truck(0);
+        renderer.render(pair[0], camera);
+      });
+      renderer.setScissorTest(false);
+      return;
+    }
+    lens(s.w / s.h);
+    if (q.has('dist')) { LENS.horizon = 0.5; lens(s.w / s.h); }
+    if (view === 'truck') truck((-35 + 70 * held.u) * DEG);
+    else if (view === 'orbit') orbit(held.deg * DEG);
+    else {
+      // the loop: once round him in 16 s, then a truck across and back in 10 s
+      var k = t % 26;
+      if (k < 16) orbit((k / 16) * TAU());
+      else { var b = (k - 16) / 10, u = b < 0.5 ? b * 2 : 2 - b * 2; truck((-35 + 70 * (u * u * (3 - 2 * u))) * DEG); }
+    }
+    renderer.render(scene, camera);
+  }
+  function TAU() { return Math.PI * 2; }
+
+  function frame() {
+    requestAnimationFrame(frame);
+    if (state.manual) return;
+    var t = heldT !== null ? heldT : (performance.now() - start) / 1000;
+    draw(t);
+    state.frames++;
+  }
+  requestAnimationFrame(frame);
+
+  if (view === 'compare') {
+    [['25%', 'Hall front'], ['75%', 'Sightline volume']].forEach(function (pair) {
+      var tag = document.createElement('div');
+      tag.className = 'tag'; tag.style.left = pair[0]; tag.textContent = pair[1];
+      document.body.appendChild(tag);
+    });
+  }
+
+  // for captures: hold a frame at a truck position u and clock t
+  window.preview = {
+    state: state,
+    giant: giant,
+    at: function (u, t, move) {
+      state.manual = true;
+      held.u = u; view = 'truck';
+      if (move !== undefined) heldMove = move;
+      draw(t);
+      return true;
+    }
+  };
+})();
+</script>
+</body>
+</html>
