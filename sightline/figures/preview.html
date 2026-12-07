@@ -7,7 +7,8 @@
      &move=0..1  &t=seconds             his move, and the clock, held (else they run)
      &rim=2fb8ff                        the rim light's colour
      &dist=8&look=12                    a closer look at the cut, with view=orbit
-     &wire=1                            the triangulation drawn over him -->
+     &wire=1                            the triangulation drawn over him
+     &live=1                            cut him now (sculpt.js) rather than load baked-<name>.js -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -22,7 +23,13 @@
 <body>
 <canvas id="view"></canvas>
 <script src="../lib/three.min.js"></script>
-<script>document.write('<script src="figures.js?v=' + Date.now() + '"><\/script>');</script>
+<script>
+  // ?live=1 cuts the giant on the spot (sculpt.js) instead of loading his baked pieces
+  window.SightlineFiguresLive = /[?&]live=1/.test(location.search);
+  ['eyes.js', 'figures.js'].concat(window.SightlineFiguresLive ? ['sculpt.js'] : []).forEach(function (src) {
+    if (src !== 'eyes.js' || window.SightlineFiguresLive) document.write('<script src="' + src + '?v=' + Date.now() + '"><\/script>');
+  });
+</script>
 <script>
 (function () {
   'use strict';
