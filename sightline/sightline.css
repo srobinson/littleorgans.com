@@ -1,0 +1,107 @@
+/* Sightline: the stage pinned while the scroll walks the Hall, then the live home's words. Written by tm/frontend (claude-opus-5-5). */
+html {
+  scrollbar-width: none;
+}
+
+.show {
+  position: relative;
+  height: 900vh; /* sightline.js sets it from the path's length */
+}
+
+.pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- The first view: the live home's room, its logo and door line in their own places ---------- */
+.top {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --on-room: 0; /* 0 on the page's paper, 1 once the room shows behind them (sightline.js) */
+}
+
+.top .room {
+  width: min(100%, 160svh);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.top .door {
+  pointer-events: auto;
+  color: color-mix(in srgb, var(--ink), var(--paper) calc(var(--on-room) * 100%));
+}
+
+.top .logo-ink {
+  opacity: calc(1 - var(--on-room));
+}
+
+.top .logo-paper {
+  opacity: var(--on-room);
+}
+
+/* ---------- Names: one per giant, set in the room's open space by sightline.js ---------- */
+.tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--paper);
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+/* The bay's own light, one short rule over the name. */
+.tag::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 3px;
+  margin-block-end: 14px;
+  background: var(--hue);
+}
+
+.tag-name {
+  font: 600 3.4rem / 1 "Barlow Semi Condensed", sans-serif;
+  letter-spacing: -0.005em;
+}
+
+.tag-role {
+  margin-block-start: 10px;
+  font: 500 1.125rem / 1.3 Barlow, sans-serif;
+}
+
+.tag-role span {
+  opacity: 0.62;
+}
+
+/* In the unit the four names sit under their bays, smaller, centred on their giants. */
+.tag.is-unit {
+  text-align: center;
+}
+
+.tag.is-unit::before {
+  margin-inline: auto;
+}
+
+/* The thesis rises over the Hall's floor as the pin lets go. */
+.words {
+  position: relative;
+  background: var(--paper);
+}

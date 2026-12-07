@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<!-- Written by tm/frontend (claude-opus-5-5). Sightline: a throwaway prototype of the home, for desktop Chrome. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lilo · Your agent, my agent. Let's connect.</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f1f1ee">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/BarlowSemiCondensed-SemiBold.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/Barlow-Medium.woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="sightline.css">
+</head>
+<body>
+<!-- The show: the stage stays pinned while the scroll walks the Hall (sightline.js PATH). -->
+<section id="show" class="show">
+  <div class="pin">
+    <canvas id="stage" class="stage" role="img" aria-label="The cast hall: four giants, one to a bay, each in its own coloured light."></canvas>
+    <!-- One name and its proposed role per giant, placed in the room each frame. -->
+    <div id="tags" class="tags"></div>
+    <!-- The first view: the live home's logo and door line in their own places. -->
+    <div id="top" class="top">
+      <div class="room">
+        <img class="logo logo-ink" src="/assets/logo/lilo-logo.svg" alt="Lilo" width="1993" height="738">
+        <img class="logo logo-paper" src="lilo-logo-white.svg" alt="" width="1993" height="738">
+        <div class="door">
+          <h1 class="line"><span>Your agent, my agent.</span> <span><a href="https://x.com/KnowMoreContext" target="_blank" rel="noopener">Let's connect.</a></span></h1>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- The thesis: the live home's words, rising over the Hall's floor as the pin lets go. -->
+<main>
+  <section class="words">
+    <p>We're building access to super intelligence in a way that's reliable, repeatable and sustainable.</p>
+    <p>You create, you steer, we deliver.</p>
+    <ul class="ideas">
+      <li>
+        <img src="/assets/room/one-job.svg" alt="" width="440" height="162">
+        <h2>One job each.</h2>
+        <p>Like organs in a body.</p>
+      </li>
+      <li>
+        <img src="/assets/room/briefing.svg" alt="" width="228" height="162">
+        <h2>A briefing first.</h2>
+        <p>The right context at the right time.</p>
+      </li>
+    </ul>
+    <div class="connect">
+      <p class="talk"><a id="talk" href="#give">Talk to my agent<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="miter" aria-hidden="true"><path d="M1 8h13M9 3l5 5-5 5"/></svg></a></p>
+      <div class="give" id="give">
+        <p class="give-label">Give your agent this line.</p>
+        <p class="give-line">Leave Lilo a note from me at <span>https://littleorgans.com/<wbr>connect.txt.</span> <span>Ask me what to say first.</span></p>
+        <button class="give-copy" type="button" hidden>Copy</button>
+        <span class="give-status" role="status"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="lib/three.min.js"></script>
+<script src="figures/figures.js"></script>
+<script src="hall.js"></script>
+<script src="sightline.js"></script>
+<script>
+// The live home's "Talk to my agent" disclosure, as index.html has it.
+(() => {
+  "use strict";
+  const panel = document.getElementById("give");
+  const line = panel.querySelector(".give-line");
+  const copy = panel.querySelector(".give-copy");
+  const status = panel.querySelector(".give-status");
+  let revert = 0;
+  let attempt = 0;
+  const resetCopy = () => { attempt += 1; clearTimeout(revert); copy.textContent = "Copy"; status.textContent = ""; return attempt; };
+  const talk = document.getElementById("talk");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("aria-controls", panel.id);
+  button.append(...talk.childNodes);
+  talk.replaceWith(button);
+  panel.hidden = true;
+  copy.hidden = false;
+  const toggle = (open) => {
+    panel.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    if (open) panel.scrollIntoView({ block: "nearest" });
+    else resetCopy();
+  };
+  button.addEventListener("click", () => toggle(panel.hidden));
+  copy.addEventListener("click", async () => {
+    const mine = resetCopy();
+    try { await navigator.clipboard.writeText(line.textContent); } catch {
+      if (mine === attempt) getSelection().selectAllChildren(line);
+      return;
+    }
+    if (mine !== attempt) return;
+    copy.textContent = "Copied";
+    status.textContent = "Copied";
+    revert = setTimeout(resetCopy, 3000);
+  });
+})();
+</script>
+</body>
+</html>
