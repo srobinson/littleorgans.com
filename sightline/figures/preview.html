@@ -71,6 +71,7 @@
     plinth.position.set(1.2, LENS.plinth / 2, 0);
     plinth.castShadow = plinth.receiveShadow = true;
     scene.add(plinth);
+    scene.userData.plinth = plinth;
 
     // one warm key, high and to the front left; one coloured rim, behind and to the right
     var key = new T.DirectionalLight(0xffd3a3, 6.5);
@@ -138,6 +139,12 @@
   giant.object.updateMatrixWorld(true);
   var box = new T.Box3().setFromObject(giant.object);
   centre.x = (box.min.x + box.max.x) / 2;          // his middle, as the Hall frames him
+  // his plinth: under his middle, a metre and a half wider than him each side
+  [scene].forEach(function (sc) {
+    var p = sc.userData.plinth;
+    p.position.x = centre.x;
+    p.scale.x = (giant.width + 3) / 10.6;
+  });
 
   var other = null, otherScene = null;
   if (view === 'compare') {
@@ -145,6 +152,8 @@
     other = hallFront(F.hallArt(name));
     other.position.y = LENS.plinth;
     otherScene.add(other);
+    otherScene.userData.plinth.position.x = centre.x;
+    otherScene.userData.plinth.scale.x = (giant.width + 3) / 10.6;
   }
 
   var camera = new T.PerspectiveCamera();

@@ -31,8 +31,8 @@
   //   edges the rise ignores, so a coat stays deep where legs leave it.
   // splits: per part, cut it along y = `below` (Hall px); each run below becomes the piece whose
   //   `x` range holds it.
-  // zones: regions of a part (`poly`, Hall px, y up; faded over `feather` px; `ramp` [y full,
-  //   y gone]) that stand off the middle plane by `z`, rise `thick` times as far, or (`own`)
+  // zones: regions of a part (`poly`, Hall px, y up; faded over `feather` px; `ramp` [y gone,
+  //   y whole]) that stand off the middle plane by `z`, rise `thick` times as far, or (`own`)
   //   take their rise from their own piece's edges.
   // rig: cast.js giants[].rig, as the Hall plays it: breath, weight shift, the idle stir of each
   //   joint, and the one move on `move`.
@@ -74,6 +74,102 @@
             hand: [[0, 0], [0.24, 9], [0.34, 12], [0.54, -17], [0.575, -14], [0.6, -28], [0.635, -28], [1, -25]],
             thumb: [[0, 0], [0.34, -14], [0.575, -16], [0.6, 14], [0.635, 14], [0.72, 10], [1, 10]],
             head: [[0, 0], [0.18, -4], [0.4, 5], [0.575, 9], [0.6, 2.5], [0.67, 5.5], [1, 5]]
+          }
+        }
+      }
+    },
+    quoin: {
+      parts: {
+        body: { h: 0.09, edge: 0.06, wall: 0.05, slope: 1.3, depth: 1.4 },        // a chest seen square on: deep
+        head: { h: 0.07, edge: 0.05, wall: 0.05, slope: 2.5, depth: 0.6 },
+        forearm: { h: 0.06, edge: 0.05, wall: 0.05, slope: 1.1, depth: 0.45, z: 0.35 },
+        finger: { h: 0.045, edge: 0.04, wall: 0.06, slope: 1.6, depth: 0.3 }
+      },
+      zones: [
+        // the upper arm of the pointing hand, stood toward the visitor with its forearm
+        { part: 'body', poly: [[555, 530], [760, 530], [760, 700], [555, 700]], feather: 18, z: 0.35 }
+      ],
+      rig: {
+        breath: [0.012, 4.8], yaw: 1.3, shift: [1.2, 5.2, 0.7],
+        idle: { forearm: [2.4, 5.2, 1.2], finger: [3.0, 2.6, 0] },
+        gesture: {
+          // he points out the next job
+          blink: 0.56,
+          root: {
+            lean: [[0, 0], [0.18, 2.6], [0.27, 2.6], [0.44, -3.8], [0.56, -2.6], [0.66, -2.2], [0.76, -3.4], [1, -2.8]],
+            sink: [[0, 0], [0.18, 0.036], [0.27, 0.036], [0.44, -0.022], [0.6, -0.006], [0.76, -0.016], [1, -0.01]]
+          },
+          parts: {
+            forearm: [[0, 0], [0.2, 35], [0.3, 37], [0.5, 3], [0.58, 12], [0.68, 13], [0.8, 6], [1, 10]],
+            finger: [[0, 0], [0.22, -12], [0.32, -12], [0.54, 10], [0.64, 4], [0.7, 3], [0.83, 9], [1, 6]],
+            head: [[0, 0], [0.18, -6], [0.28, -6], [0.5, 8], [0.6, 9], [1, 7]]
+          }
+        }
+      }
+    },
+    heft: {
+      parts: {
+        body: { h: 0.1, edge: 0.07, wall: 0.05, slope: 1.1, depth: 1.8 },
+        head: { h: 0.08, edge: 0.06, wall: 0.05, slope: 2.5, depth: 0.7 },
+        arm: { h: 0.07, edge: 0.06, wall: 0.05, slope: 1.0, depth: 0.5, z: 1.0 },
+        hand: { h: 0.05, edge: 0.04, wall: 0.06, slope: 1.6, depth: 0.3 }
+      },
+      zones: [
+        // his legs part from the arch to the feet, each leaner than his trunk
+        { part: 'body', poly: [[-50, -50], [480, -50], [480, 400], [-50, 400]], feather: 8, z: -1.0, thick: 0.55, ramp: [300, 40] },
+        { part: 'body', poly: [[480, -50], [1200, -50], [1200, 400], [480, 400]], feather: 8, z: 1.0, thick: 0.55, ramp: [300, 40] }
+      ],
+      rig: {
+        breath: [0.014, 5.6], yaw: 1.0, shift: [1.2, 6.2, 0.9],
+        idle: { arm: [2.2, 6.2, 0.9], hand: [2.6, 3.1, 0.3] },
+        gesture: {
+          // he lifts the load
+          blink: 0.78,
+          root: {
+            lean: [[0, 0], [0.22, -3.8], [0.32, -3.8], [0.52, 5.4], [0.66, 6.4], [0.79, 4.6], [1, 5.2]],
+            sink: [[0, 0], [0.22, 0.055], [0.32, 0.055], [0.52, -0.03], [0.66, -0.024], [0.79, 0.012], [0.92, -0.004], [1, -0.002]]
+          },
+          move: { arm: [[0, 0, 0], [0.34, 0, 0], [0.6, 0.02, 1.2], [0.66, 0.03, 1.24], [0.79, 0.04, 1.02], [0.92, 0.04, 1.12], [1, 0.04, 1.1]] },
+          parts: {
+            arm: [[0, 0], [0.22, -5], [0.36, -5], [0.64, 60], [0.79, 53], [1, 56]],
+            hand: [[0, 0], [0.22, 6], [0.4, 6], [0.58, -40], [0.71, -74], [0.81, -56], [0.92, -66], [1, -64]],
+            head: [[0, 0], [0.22, -7], [0.34, -7], [0.6, 10], [0.7, 15], [0.8, 11], [1, 13]]
+          }
+        }
+      }
+    },
+    ply: {
+      parts: {
+        body: { h: 0.07, edge: 0.05, wall: 0.05, slope: 1.15, depth: 0.6 },
+        torso: { h: 0.08, edge: 0.06, wall: 0.05, slope: 1.15, depth: 0.8 },
+        head: { h: 0.06, edge: 0.05, wall: 0.05, slope: 2.5, depth: 0.5 },
+        forearm: { h: 0.05, edge: 0.04, wall: 0.04, slope: 1.0, depth: 0.3, z: 0.3 },
+        hand: HAND
+      },
+      zones: [
+        // his legs part from the hips to the feet
+        { part: 'body', poly: [[-50, -50], [124, -50], [124, 640], [-50, 640]], feather: 6, z: -0.28, ramp: [580, 150] },
+        { part: 'body', poly: [[124, -50], [600, -50], [600, 640], [124, 640]], feather: 6, z: 0.28, ramp: [580, 150] },
+        // the upper arm of the offering hand, stood toward the visitor with its forearm
+        { part: 'torso', poly: [[262, 780], [400, 780], [400, 1040], [262, 1040]], feather: 15, z: 0.3 },
+        // the hand at his back, toward the far side and fuller, so it reads from behind
+        { part: 'torso', poly: [[-50, 770], [75, 770], [95, 940], [125, 1005], [-50, 1012]], feather: 10, z: -0.25, thick: 1.4 }
+      ],
+      rig: {
+        breath: [0.009, 5.0], yaw: 1.3, shift: [0.9, 6.0, 0.8],
+        idle: { torso: [0.8, 6.0, 0.6], forearm: [2.2, 6.0, 2], hand: [3.0, 3.0, 0] },
+        gesture: {
+          // he makes a place for a result to land
+          blink: 0.86,
+          root: {
+            lean: [[0, 0], [0.16, -1.6], [0.24, -1.6], [0.5, 3.8], [1, 3.4]],
+            sink: [[0, 0], [0.16, -0.02], [0.24, -0.02], [0.5, 0.012], [1, 0.008]]
+          },
+          parts: {
+            torso: [[0, 0], [0.16, 11], [0.24, 11], [0.54, -15], [0.63, -13], [1, -13.5]],
+            head: [[0, 0], [0.16, -5], [0.26, -3], [0.6, -10], [0.76, -10], [0.9, -2], [1, -3]],
+            forearm: [[0, 0], [0.18, -8], [0.3, -8], [0.62, 16], [0.72, 11], [1, 12]],
+            hand: [[0, 0], [0.4, -4], [0.56, -5], [0.7, 12], [0.78, 6], [0.9, 10], [1, 8]]
           }
         }
       }
