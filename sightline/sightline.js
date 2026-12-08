@@ -21,7 +21,7 @@
   var search = window.location.search;
   var MANIFEST = 'lib/manifest.json';
 
-  var TITLES = { kern: ['Kern', 'Business manager'], quoin: ['Quoin', 'Marketing'], heft: ['Heft', 'Builder'], ply: ['Ply', 'PR'] };
+  var TITLES = { kern: ['Kern', 'Operations'], quoin: ['Quoin', 'Marketing'], heft: ['Heft', 'Builder'], ply: ['Ply', 'PR'] };
 
   var LOADER = {
     lead: 0.2,       // s: the next file is asked for this long before the current one ends, so the line never idles
@@ -35,12 +35,12 @@
   var DRAWING = 1000 / 12;
   var WALK = {
     beat: 700,         // he faces us at first paint this long, then the fetches start and he sets off
-    step: 6 * DRAWING, // one step: six drawings (front-inline.py FRAMES)
-    turn: DRAWING,     // each of a turn's two drawings (45 and 90 degrees round)
-    endPause: 500,     // he stands at an end, still side on, before he turns to us
-    endFace: 500,      // he faces us at an end, then turns and walks back
-    centrePause: 300,  // the last pass: he stands at the centre before he turns to us
-    centreFace: 600    // he faces us at the centre, then turns into the opening
+    step: 12 * DRAWING, // one step, slow and deliberate: twelve drawings (front-inline.py FRAMES), a second
+    turn: 125,         // each of a turn's two drawings (45 and 90 degrees round)
+    endPause: 700,     // he stands at an end, still side on, before he turns to us
+    endFace: 700,      // he faces us at an end, then turns and walks back
+    centrePause: 450,  // the last pass: he stands at the centre before he turns to us
+    centreFace: 800    // he faces us at the centre, then turns into the opening
   };
   var HANDOVER = { grow: 1300, fade: 0.3, swap: 0.82 };     // ms he grows; fractions of it: the line goes, he dissolves into the stage's flat Kern
   var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)

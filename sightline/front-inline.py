@@ -29,13 +29,14 @@ sys.dont_write_bytecode = True   # leave no cache beside the live site's source
 sys.path.insert(0, str(ROOT / "assets" / "room" / "source"))
 import rigs  # noqa: E402
 
-FRAMES = 6           # drawings a step (on twos: sightline.js holds each WALK.step / FRAMES ms)
+FRAMES = 12          # drawings a step (on twos: sightline.js holds each WALK.step / FRAMES ms)
 SCALE = 10           # path units per cell
 # The walk, in cells (the rig's grid; he is 23 tall). One cycle u = 0..1 runs contact (the front
 # heel strikes, the hip midway between the feet), down (weight taken, the hip lowest), passing (the
 # free foot swings by), up (on the stance toe, the hip highest) and back to contact, the hip moving
-# STEP at an even speed while the stance foot stays where it landed. The six drawings are u = 2/3
-# (up), 5/6, 0 (contact), 1/6 (down), 1/3 and 1/2 (passing): a step of sightline.js starts and ends
+# STEP at an even speed while the stance foot stays where it landed. The twelve drawings are every
+# twelfth of the cycle from u = 2/3 (up), so the keys are among them: up, contact (0), down (1/6)
+# and passing (1/2), each with an in-between either side. A step of sightline.js starts and ends
 # at up, where the planted foot is BACK behind the hip; standing, his back foot is there too and
 # his front foot comes down beside it (STAND_FRONT), so he stops and sets off without a foot sliding.
 STEP = 5.0           # cells the hip travels a step, the distance between his feet at contact
