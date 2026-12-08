@@ -146,7 +146,7 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
     const mouse = (type, x, y, extra = {}) => page.send('Input.dispatchMouseEvent', { type, x, y, ...extra });
     const startedAt = Date.now();
     await page.send('Page.navigate', { url });
-    let frame = 0, paceFrom = 0;
+    let frame = 0, paceFrom = 0, showAt = -1, pageAt = -1;
     for (const step of plan.steps) {
       if (step.wait) await sleep(step.wait);
       if (step.until) for (let i = 0; i < 600 && !(await evaluate(page, step.until).catch(() => false)); i++) await sleep(50);
@@ -157,21 +157,43 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
         fs.writeFileSync(path.join(out, step.shot), Buffer.from(r.data, 'base64'));
       }
       if (step.log) console.log(step.shot || '', JSON.stringify(step.result));
-      // a run of frames: input, one clock step, one screenshot; numbered on from the last run
+      // A run of frames: real pointer input, one clock step, then screenshots. k counts frames since
+      // the stage began to play (phase "show"), so pointer routes and stills follow the show however
+      // long the load took. route(k, frame) returns [x, y] or [x, y, "wheel" | "click"].
       if (step.frames) {
-        const f = step.frames, path_ = f.mouse ? eval(f.mouse) : null;
-        for (let i = 0; i < f.count; i++, frame++) {
+        const f = step.frames, route = f.mouse ? eval(f.mouse) : null, shots = (f.shots || []).slice();
+        for (let i = 0; i < (f.count || 1e6); i++, frame++) {
           if (!paceFrom) paceFrom = Date.now();
           if (S > 1) { const due = paceFrom + frame * f.dt * S; if (Date.now() < due) await sleep(due - Date.now()); }
-          const p = path_ ? path_(i) : null;
-          if (p) await mouse('mouseMoved', p[0], p[1]);
-          if (f.wheelAt === i) await mouse('mouseWheel', p ? p[0] : 700, p ? p[1] : 450, { deltaX: 0, deltaY: 120 });
-          if (f.clickAt === i) { await mouse('mousePressed', p[0], p[1], { button: 'left', clickCount: 1 }); await mouse('mouseReleased', p[0], p[1], { button: 'left', clickCount: 1 }); }
-          if (f.each) await evaluate(page, `(${f.each})(${i})`);
+          const phase = await evaluate(page, 'window.sightline.state().phase');
+          if (phase === 'show' && showAt < 0) showAt = frame;
+          if (phase === 'page' && pageAt < 0) pageAt = frame;
+          if (f.until && phase === f.until) break;
+          if (pageAt >= 0 && f.after != null && frame - pageAt >= f.after) break;
+          const k = showAt < 0 ? -1 : frame - showAt;
+          const p = route ? route(k, frame) : null;
+          if (p) {
+            await mouse('mouseMoved', p[0], p[1]);
+            if (p[2] === 'wheel') await mouse('mouseWheel', p[0], p[1], { deltaX: 0, deltaY: 120 });
+            if (p[2] === 'click') { await mouse('mousePressed', p[0], p[1], { button: 'left', clickCount: 1 }); await mouse('mouseReleased', p[0], p[1], { button: 'left', clickCount: 1 }); }
+          }
           await evaluate(page, `window.sightline.tick(${f.dt})`);
-          const r = await page.send('Page.captureScreenshot', { format: f.format || 'jpeg', quality: 92 });
-          fs.writeFileSync(path.join(out, `${f.prefix}${String(frame).padStart(5, '0')}.${f.format || 'jpg'}`), Buffer.from(r.data, 'base64'));
-          if (f.log) fs.appendFileSync(path.join(out, `${f.prefix}log.jsonl`), JSON.stringify(Object.assign({ frame, real: Date.now() - startedAt }, await evaluate(page, f.log))) + '\n');
+          if (f.record && k >= (f.recordFrom ?? -1)) {
+            const r = await page.send('Page.captureScreenshot', { format: 'jpeg', quality: 92 });
+            fs.writeFileSync(path.join(out, `${f.record}${String(frame).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
+          }
+          for (let s = 0; s < shots.length; s++) {
+            const shot = shots[s];
+            if (shot.k != null ? shot.k !== k : !(await evaluate(page, shot.when))) continue;
+            const measured = shot.eval ? await evaluate(page, shot.eval) : null;
+            const r = await page.send('Page.captureScreenshot', { format: 'png' });
+            fs.writeFileSync(path.join(out, shot.name), Buffer.from(r.data, 'base64'));
+            fs.appendFileSync(path.join(out, 'shots.jsonl'), JSON.stringify({ name: shot.name, frame, k, measured, state: await evaluate(page, 'window.sightline.state()') }) + '\n');
+            if (shot.then) await evaluate(page, shot.then);
+            shots.splice(s--, 1);
+          }
+          if (f.log) fs.appendFileSync(path.join(out, 'frames.jsonl'), JSON.stringify(Object.assign({ frame, k, real: Date.now() - startedAt }, await evaluate(page, f.log))) + '\n');
+          if (f.count == null && !shots.length && f.after == null && !f.until) break;
         }
       }
     }
