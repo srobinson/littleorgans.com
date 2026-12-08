@@ -1,35 +1,41 @@
-/* Sightline: the stage pinned while the scroll walks the Hall, then the live home's words. Written by tm/frontend (claude-opus-5-5). */
+/* Sightline round 2: the page layer. The loader, the header that never moves, the titles, the
+   gyroscope pointer and the page coming in. Written by tm/frontend (claude-opus-5-5). */
 html {
   scrollbar-width: none;
+  --kern-h: 29svh;   /* the loader's Kern: a third of the opening shot's (sightline.js grows him into it) */
+  --steps: 3;        /* steps he paces each way (sightline.js reads it) */
 }
 
-.show {
-  position: relative;
-  height: 900vh; /* sightline.js sets it from the path's length */
-}
-
-.pin {
-  position: sticky;
-  top: 0;
-  height: 100vh;
+/* Until the page has come in, the window holds still: the stage, the loader and the header fill it. */
+html:not(.is-page) {
   overflow: hidden;
-  background: var(--paper);
 }
 
+/* ---------- The stage: hall.js's canvas, behind everything, shown once the loader hands over ---------- */
 .stage {
-  position: absolute;
+  position: fixed;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  opacity: 0;
 }
 
-/* ---------- The first view: the live home's room, its logo and door line in their own places ---------- */
+html.is-show .stage {
+  cursor: none; /* the gyroscope takes its place (.ball) */
+}
+
+html.is-page .stage {
+  visibility: hidden;
+}
+
+/* ---------- The header: the live home's logo and door line, where its first view puts them ---------- */
 .top {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  z-index: 3;
   pointer-events: none;
-  --on-room: 0; /* 0 on the page's paper, 1 once the room shows behind them (sightline.js) */
+  --on: var(--ink);
 }
 
 .top .room {
@@ -38,37 +44,112 @@ html {
   container-type: inline-size;
 }
 
+.top .logo,
 .top .door {
-  pointer-events: auto;
-  color: color-mix(in srgb, var(--ink), var(--paper) calc(var(--on-room) * 100%));
+  pointer-events: auto; /* the normal pointer over both, never the gyroscope */
 }
 
-.top .logo-ink {
-  opacity: calc(1 - var(--on-room));
+/* The logo files' two fills only: Lilo black on the paper, the white logo once the room is behind. */
+.top .logo g {
+  fill: #16140f;
 }
 
-.top .logo-paper {
-  opacity: var(--on-room);
+.top .door {
+  color: var(--ink);
 }
 
-/* ---------- Names: one per giant, set in the room's open space by sightline.js ---------- */
-.tags {
-  position: absolute;
+html.on-room .top .logo g {
+  fill: #fff;
+}
+
+html.on-room .top .door {
+  color: var(--paper);
+}
+
+/* The door line in its own face, cut to its letters (index.html), then the site's. */
+.top .line {
+  font-family: "Lilo Door", "Barlow Semi Condensed", sans-serif;
+}
+
+/* ---------- The loader ---------- */
+.loader {
+  position: fixed;
   inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
   pointer-events: none;
 }
 
-.tag {
-  position: absolute;
-  top: 0;
-  left: 0;
-  color: var(--paper);
-  white-space: nowrap;
-  will-change: transform, opacity;
+.walk {
+  position: relative;
+  width: calc(var(--kern-h) * 1.5);
+  height: var(--kern-h);
 }
 
-/* The bay's own light, one short rule over the name. */
-.tag::before {
+/* He stands with his hip where the first step starts; sightline.js walks him from there.
+   The box's units come from front-inline.py: 231 tall, hip at 25.7, a step of 39.6. */
+.kern {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--steps) * 39.6 * var(--kern-h) / 231 / 2 - 25.7 * var(--kern-h) / 231);
+  height: var(--kern-h);
+  width: auto;
+  overflow: visible;
+  fill: var(--ink);
+}
+
+/* One thin line under his feet, filling with the bytes. */
+.track {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 2px;
+  background: color-mix(in srgb, var(--ink) 16%, var(--paper));
+}
+
+.fill {
+  height: 100%;
+  background: var(--ink);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.status {
+  min-height: 1.4em;
+  margin-block-start: 22px;
+  color: color-mix(in srgb, var(--ink) 72%, var(--paper));
+  font: 500 0.9375rem / 1.4 Barlow, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+}
+
+/* ---------- The titles: the giant facing us, on the logo's left edge, low in the room ---------- */
+.titles {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.titles .room {
+  width: min(100%, 160svh);
+  height: 100%;
+  margin-inline: auto;
+  container-type: size;
+}
+
+.title {
+  position: absolute;
+  left: var(--edge);
+  bottom: 8.333cqw;
+  color: var(--paper);
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+/* His light, one short rule over the name. */
+.title::before {
   content: "";
   display: block;
   width: 28px;
@@ -77,35 +158,72 @@ html {
   background: var(--hue);
 }
 
-.tag-name {
+.title-name {
   font: 600 3.4rem / 1 "Barlow Semi Condensed", sans-serif;
   letter-spacing: -0.005em;
 }
 
-.tag-role {
+.title-role {
   margin-block-start: 10px;
   font: 500 1.125rem / 1.3 Barlow, sans-serif;
 }
 
-.tag-role span {
-  opacity: 0.62;
+/* ---------- The pointer over the 3D: a wire gyroscope, about 76 px (15 to 20 mm) across ---------- */
+.ball {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
-/* In the unit the four names sit under their bays, smaller, centred on their giants. */
-.tag.is-unit {
-  text-align: center;
+.ball svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-.tag.is-unit::before {
-  margin-inline: auto;
+.ball ellipse {
+  fill: none;
+  vector-effect: non-scaling-stroke;
 }
 
-/* The thesis rises over the Hall's floor while the stage still holds the unit (sightline.js RISE). */
-main {
+/* A dark hairline under each wire keeps it on the lit cloth as on the shadowed room. */
+.ball .under {
+  stroke: var(--ink);
+  stroke-opacity: 0.32;
+  stroke-width: 3.2px;
+}
+
+.ball .wire {
+  stroke-width: 1.4px;
+}
+
+/* ---------- The page: the thesis and the live home's words, rising as the hall falls away ---------- */
+.page {
   position: relative;
-  z-index: 1;
+  z-index: 2;
+  min-height: 100vh;
+  background: var(--paper);
+  transform: translateY(100vh);
 }
 
-.words {
-  background: var(--paper);
+html.is-page .page {
+  transform: none;
+}
+
+/* The words begin under the header, on its left edge. */
+.page .words {
+  padding-block-start: 20cqw;
+}
+
+/* His poses: one shown at a time (sightline.js). */
+.kern path[hidden] {
+  display: none;
 }

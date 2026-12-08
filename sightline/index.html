@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Written by tm/frontend (claude-opus-5-5). Sightline: a throwaway prototype of the home, for desktop Chrome. -->
+<!-- Written by tm/frontend (claude-opus-5-5). Sightline round 2: a throwaway prototype of the home, for desktop Chrome. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8,31 +8,36 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f1f1ee">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/BarlowSemiCondensed-SemiBold.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/Barlow-Medium.woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
+<!-- The door line's own face, cut to its letters (front-inline.py), so it is set at first paint. -->
+<style><!-- door-font -->@font-face{font-family:"Lilo Door";font-weight:600;font-display:block;src:url(data:font/woff2;base64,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) format("woff2")}<!-- /door-font --></style>
 <link rel="stylesheet" href="sightline.css">
 </head>
 <body>
-<!-- The show: the stage stays pinned while the scroll walks the Hall (sightline.js PATH). -->
-<section id="show" class="show">
-  <div class="pin">
-    <canvas id="stage" class="stage" role="img" aria-label="The cast hall: four giants, one to a bay, each in its own coloured light."></canvas>
-    <!-- One name and its proposed role per giant, placed in the room each frame. -->
-    <div id="tags" class="tags"></div>
-    <!-- The first view: the live home's logo and door line in their own places. -->
-    <div id="top" class="top">
-      <div class="room">
-        <img class="logo logo-ink" src="/assets/logo/lilo-logo.svg" alt="Lilo" width="1993" height="738">
-        <img class="logo logo-paper" src="lilo-logo-white.svg" alt="" width="1993" height="738">
-        <div class="door">
-          <h1 class="line"><span>Your agent, my agent.</span> <span><a href="https://x.com/KnowMoreContext" target="_blank" rel="noopener">Let's connect.</a></span></h1>
-        </div>
-      </div>
+<!-- The stage: hall.js draws the hall here once the loader has brought it (sightline.js). -->
+<canvas id="stage" class="stage" role="img" aria-label="The cast hall: four giants turn on one plinth, each in his own coloured light."></canvas>
+<!-- The giant facing us: his name and title (sightline.js, on sightline:giant). -->
+<div class="titles"><div id="titles" class="room" aria-live="polite"></div></div>
+<!-- The loader: a small flat Kern pacing the line that fills as the bytes arrive, one line of words under it. -->
+<div id="loader" class="loader">
+  <div class="walk">
+    <!-- loader-kern --><svg id="kern" class="kern" viewBox="0 0 63 231" data-hip="25.7" data-step="39.6" data-advance="0,1.4,5.6,11.8,19.2,27.1,33.7,38" aria-hidden="true"><path d="M41.1 226L25.7 164.4L10.4 225.9L22.4 225.9L22.4 230.4L9.3 230.4L1.4 230.4L1.4 225.9L2.2 225.9L21.6 147.9L21.6 147.7L12.3 147.2L13.8 117.3L10.8 117.1L11 114.1L0 113.5L0.3 107.1L11.4 50.1L17.3 51.3L17.4 49.3L25.9 49.8L27.1 26.8L21.4 20.5L22.4 1.5L52.9 3.1L51.5 29.1L51.5 29.1L51.3 32.1L44.4 31.7L41.5 28.6L33 28.1L31.9 50.1L44.4 50.8L39.2 148.6L29.9 148.1L48.9 224.1L61.4 220.9L62.4 225.3L49.9 228.4L49.9 228.4L42.2 230.4L42.2 230.4L42.1 230.4L41 226ZM11.4 107.1L14.4 107.3L17.1 54.9L6.9 107.4L11.3 107.6ZM44.8 23.2L45 19.2L37 18.8L36.8 22.8Z"/><path d="M39.6 226L25.7 165.5L11.9 225.9L23.9 225.9L23.9 230.4L10.8 230.4L2.9 230.4L2.9 225.9L3.7 225.9L21.6 147.6L21.6 147.4L12.3 146.9L13.8 117L10.8 116.8L11 113.8L0 113.3L0.3 106.8L11.4 49.8L17.3 51L17.4 49L25.9 49.5L27.1 26.5L21.4 20.2L22.4 1.2L52.9 2.8L51.5 28.8L51.5 28.8L51.3 31.8L44.4 31.4L41.5 28.3L33 27.8L31.9 49.8L44.4 50.5L39.2 148.3L29.9 147.8L47.4 224.2L60 221.3L61 225.7L48.4 228.6L48.4 228.6L40.6 230.4L40.6 230.4L40.5 230.4L39.5 226ZM11.4 106.8L14.4 107L17.1 54.6L6.9 107.1L11.3 107.3ZM44.8 22.9L45 18.9L37 18.5L36.8 22.5Z" hidden/><path d="M35.5 225.9L25.7 170.2L16 225.9L28.3 225.9L28.3 230.4L15.2 230.4L7.3 230.4L7.3 225.9L7.9 225.9L21.7 146.9L21.6 146.7L12.3 146.2L13.8 116.3L10.8 116.2L11 113.2L0 112.6L0.3 106.1L11.4 49.2L17.3 50.3L17.4 48.4L25.9 48.8L27.1 25.8L21.4 19.5L22.4 0.6L52.9 2.2L51.5 28.1L51.5 28.1L51.3 31.1L44.4 30.8L41.5 27.6L33 27.2L31.9 49.1L44.4 49.8L39.2 147.7L29.8 147.2L43.4 224.6L56.1 222.3L56.9 226.8L44.1 229L44.1 229L36.2 230.4L36.2 230.4L36.2 230.4L35.4 225.9ZM11.4 106.2L14.4 106.3L17.1 53.9L6.9 106.4L11.3 106.7ZM44.8 22.3L45 18.3L37 17.9L36.8 21.9Z" hidden/><path d="M37.2 225.2L50.1 223.9L50.5 228.4L37.6 229.6L37.6 229.6L34.9 229.9L34.9 230.4L29.6 230.4L29.6 230.4L21.9 230.4L13.9 230.4L13.9 225.9L14.3 225.9L21.7 146.4L21.7 146.2L12.3 145.7L13.8 115.7L10.8 115.6L11 112.6L0 112L0.3 105.5L11.4 48.6L17.3 49.7L17.4 47.8L25.9 48.2L27.1 25.3L21.4 19L22.4 0L52.9 1.6L51.5 27.6L51.5 27.6L51.3 30.6L44.4 30.2L41.5 27L33 26.6L31.9 48.6L44.4 49.2L39.2 147.1L29.8 146.6ZM22.3 225.9L29.2 225.9L25.7 189.2ZM11.4 105.6L14.4 105.8L17.1 53.4L6.9 105.9L11.3 106.1ZM44.8 21.7L45 17.7L37 17.3L36.8 21.3Z" hidden/><path d="M42.7 230.4L42.7 230.4L29.7 230.4L21.7 230.4L21.7 225.9L21.7 146.2L12.3 145.7L13.8 115.7L10.8 115.6L11 112.6L0 112L0.3 105.5L11.4 48.6L17.3 49.7L17.4 47.8L25.9 48.3L27.1 25.3L21.4 19L22.4 0L52.9 1.6L51.5 27.6L51.5 27.6L51.3 30.6L44.4 30.2L41.5 27L33 26.6L31.9 48.6L44.4 49.2L39.2 147.1L29.7 146.6L29.7 225.9L42.7 225.9L42.7 225.9ZM11.4 105.6L14.4 105.8L17.1 53.4L6.9 105.9L11.3 106.1ZM44.8 21.7L45 17.7L37 17.3L36.8 21.3Z" hidden/><path d="M14.3 225.9L21.7 146.4L21.7 146.2L12.3 145.7L13.8 115.7L10.8 115.6L11 112.6L0 112L0.3 105.5L11.4 48.6L17.3 49.7L17.4 47.8L25.9 48.2L27.1 25.3L21.4 19L22.4 0L52.9 1.6L51.5 27.6L51.5 27.6L51.3 30.6L44.4 30.2L41.5 27L33 26.6L31.9 48.6L44.4 49.2L39.2 147.1L29.8 146.6L37.2 225.2L50.1 223.9L50.5 228.4L37.6 229.6L37.6 229.6L34.9 229.9L34.9 230.4L29.6 230.4L29.6 230.4L21.9 230.4L13.9 230.4L13.9 225.9ZM29.2 225.9L25.7 189.2L22.3 225.9ZM11.4 105.6L14.4 105.8L17.1 53.4L6.9 105.9L11.3 106.1ZM44.8 21.7L45 17.7L37 17.3L36.8 21.3Z" hidden/><path d="M7.9 225.9L21.7 146.9L21.6 146.7L12.3 146.2L13.8 116.3L10.8 116.2L11 113.2L0 112.6L0.3 106.1L11.4 49.2L17.3 50.3L17.4 48.4L25.9 48.8L27.1 25.8L21.4 19.5L22.4 0.6L52.9 2.2L51.5 28.1L51.5 28.1L51.3 31.1L44.4 30.8L41.5 27.6L33 27.2L31.9 49.1L44.4 49.8L39.2 147.7L29.8 147.2L43.4 224.6L56.1 222.3L56.9 226.8L44.1 229L44.1 229L36.2 230.4L36.2 230.4L36.2 230.4L35.4 225.9L35.5 225.9L25.7 170.2L16 225.9L28.3 225.9L28.3 230.4L15.2 230.4L7.3 230.4L7.3 225.9ZM11.4 106.2L14.4 106.3L17.1 53.9L6.9 106.4L11.3 106.7ZM44.8 22.3L45 18.3L37 17.9L36.8 21.9Z" hidden/><path d="M3.7 225.9L21.6 147.6L21.6 147.4L12.3 146.9L13.8 117L10.8 116.8L11 113.8L0 113.3L0.3 106.8L11.4 49.8L17.3 51L17.4 49L25.9 49.5L27.1 26.5L21.4 20.2L22.4 1.2L52.9 2.8L51.5 28.8L51.5 28.8L51.3 31.8L44.4 31.4L41.5 28.3L33 27.8L31.9 49.8L44.4 50.5L39.2 148.3L29.9 147.8L47.4 224.2L60 221.3L61 225.7L48.4 228.6L48.4 228.6L40.6 230.4L40.6 230.4L40.5 230.4L39.5 226L39.6 226L25.7 165.5L11.9 225.9L23.9 225.9L23.9 230.4L10.8 230.4L2.9 230.4L2.9 225.9ZM11.4 106.8L14.4 107L17.1 54.6L6.9 107.1L11.3 107.3ZM44.8 22.9L45 18.9L37 18.5L36.8 22.5Z" hidden/><path d="M16 225.9L16 145.9L12.3 145.7L13.8 115.7L10.8 115.6L11 112.6L0 112L0.3 105.5L11.4 48.6L17.3 49.7L17.4 47.8L25.9 48.3L27.1 25.3L21.4 19L22.4 0L52.9 1.6L51.5 27.6L51.5 27.6L51.3 30.6L44.4 30.2L41.5 27L33 26.6L31.9 48.6L44.4 49.2L39.2 147.1L35.5 146.9L35.5 225.9L48.5 225.9L48.5 230.4L35.5 230.4L27.5 230.4L27.5 230.4L27.5 225.9L27.5 225.9L27.5 146.5L24 146.3L24 225.9L24 225.9L24 230.4L24 230.4L16 230.4ZM11.4 105.6L14.4 105.8L17.1 53.4L6.9 105.9L11.3 106.1ZM44.8 21.7L45 17.7L37 17.3L36.8 21.3Z" hidden/></svg><!-- /loader-kern -->
+    <div class="track"><div id="fill" class="fill"></div></div>
+  </div>
+  <p id="status" class="status" role="status"></p>
+</div>
+<!-- The live home's logo and door line, in their own places from first paint to the page. -->
+<header id="top" class="top">
+  <div class="room">
+    <svg class="logo" viewBox="0 -30 1993 738" width="1993" height="738" role="img" aria-label="Lilo"><g><path transform="translate(-150 -150)" fill-rule="evenodd" d="M850,850 L850,150 L360,150 L360,346 L654,346 L654,850 Z M150,150 L150,850 L640,850 L640,654 L346,654 L346,150 Z"/><path transform="translate(853 700) scale(1 -1)" d="M43 12V688Q43 693 46.5 696.5Q50 700 55 700H172Q177 700 180.5 696.5Q184 693 184 688V12Q184 7 180.5 3.5Q177 0 172 0H55Q50 0 46.5 3.5Q43 7 43 12Z"/><path transform="translate(1074 700) scale(1 -1)" d="M40 651Q40 686 61.5 708Q83 730 118 730Q153 730 175 708Q197 686 197 651Q197 617 174.5 594.5Q152 572 118 572Q84 572 62 594.5Q40 617 40 651ZM48 12V502Q48 507 51.5 510.5Q55 514 60 514H177Q182 514 185.5 510.5Q189 507 189 502V12Q189 7 185.5 3.5Q182 0 177 0H60Q55 0 51.5 3.5Q48 7 48 12Z"/><path transform="translate(1305 700) scale(1 -1)" d="M43 12V688Q43 693 46.5 696.5Q50 700 55 700H172Q177 700 180.5 696.5Q184 693 184 688V12Q184 7 180.5 3.5Q177 0 172 0H55Q50 0 46.5 3.5Q43 7 43 12Z"/><path transform="translate(1526 700) scale(1 -1)" d="M43 155Q35 201 35 258Q35 316 43 361Q54 435 109.5 478.5Q165 522 252 522Q338 522 392.5 478.5Q447 435 459 361Q467 316 467 258Q467 202 459 156Q448 79 393.5 35.5Q339 -8 252 -8Q165 -8 109.5 35.5Q54 79 43 155ZM321 176Q326 218 326 258Q326 299 321 339Q316 368 297.5 384.5Q279 401 251 401Q224 401 205.5 384.5Q187 368 182 339Q177 309 177 258Q177 208 181 176Q187 147 206 130Q225 113 252 113Q278 113 296.5 130Q315 147 321 176Z"/></g></svg>
+    <div class="door">
+      <h1 class="line"><span>Your agent, my agent.</span> <span><a href="https://x.com/KnowMoreContext" target="_blank" rel="noopener">Let's connect.</a></span></h1>
     </div>
   </div>
-</section>
-<!-- The thesis: the live home's words, rising over the Hall's floor as the pin lets go. -->
+</header>
+<!-- The page: the thesis and the live home's words, coming in as the hall falls away. -->
+<div id="page" class="page">
 <main>
   <section class="words">
     <p>We're building access to super intelligence in a way that's reliable, repeatable and sustainable.</p>
@@ -60,10 +65,10 @@
     </div>
   </section>
 </main>
+</div>
+<!-- The pointer over the 3D: a wire gyroscope with the mark inside (sightline.js builds it). -->
+<div id="ball" class="ball" aria-hidden="true"></div>
 
-<script src="lib/three.min.js"></script>
-<script src="figures/figures.js"></script>
-<script src="hall.js"></script>
 <script src="sightline.js"></script>
 <script>
 // The live home's "Talk to my agent" disclosure, as index.html has it.
@@ -102,6 +107,12 @@
     copy.textContent = "Copied";
     status.textContent = "Copied";
     revert = setTimeout(resetCopy, 3000);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || panel.hidden) return;
+    if (event.target !== button && !panel.contains(event.target)) return;
+    toggle(false);
+    button.focus();
   });
 })();
 </script>
