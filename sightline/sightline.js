@@ -49,15 +49,17 @@
     hold: 500          // ?reveal=grow: at the centre he strikes the opening shot Kern's pose (facing right), holds it, then it grows into the opening
   };
   var HANDOVER = { grow: 300, fade: 0.3 };      // ?reveal=grow: ms the struck pose grows to the opening shot's place and size; the fraction of it the line takes to go
-  // The hand over at the centre. white (by default, ?out=white): the lights go down, and come back
-  // up on the paper with the opening shot's Kern full size, held, then the reveal out of the paper.
-  // bay (?out=bay): the lights go down, and come up on his glowing bay, the reveal out of the dark.
+  // The hand over at the centre, one thing at a time. white (by default, ?out=white): he holds, the
+  // lights go down, a long black, then a flash back to the paper with the opening shot's Kern full
+  // size, held, then the reveal out of the paper. bay (?out=bay): he holds, the lights go down, a
+  // long black, then the reveal straight out of the dark, his bay first.
   // grow (?reveal=grow, round 5): he strikes the opening shot's pose at his size, holds it, and it
   // grows into place as the reveal plays.
   var OUT = /[?&]reveal=grow\b/.test(search) ? 'grow' : /[?&]out=bay\b/.test(search) ? 'bay' : 'white';
-  // ms: the lights going down, the black, the opening shot held (white); swap: how far down the
-  // header turns off white, where the paper (241) under Lilo black (22) is past mid grey (128)
-  var LIGHTS = { down: 150, dark: 100, hold: 450, swap: (241 - 128) / (241 - 22) };
+  // ms: he holds at the centre, the lights go down, the black, the opening shot held on the paper
+  // (white); swap: how far down the header turns off white, where the paper (241) under Lilo black
+  // (22) is past mid grey (128)
+  var LIGHTS = { centre: 400, down: 300, dark: 1000, hold: 1000, swap: (241 - 128) / (241 - 22) };
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
@@ -398,7 +400,7 @@
   // Hurrying, at a whole step: on to the centre, or there, the hand over. With ?reveal=grow he first
   // turns (`turn`) to strike the opening shot's pose, facing right, and holds it.
   function arrive(turn) {
-    return OUT === 'grow' ? turn.concat([{ kind: 'strike', ms: WALK.hold }, { kind: 'reveal' }]) : [{ kind: 'reveal' }];
+    return OUT === 'grow' ? turn.concat([{ kind: 'strike', ms: WALK.hold }, { kind: 'reveal' }]) : [{ kind: 'stand', ms: LIGHTS.centre }, { kind: 'reveal' }];
   }
   function home() {
     if (kern.where === 0) return arrive(kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]);
@@ -459,12 +461,11 @@
   }
 
   // ── The hand over ───────────────────────────────────────────────────────
-  // white and bay: the lights go down to Lilo black over him, his line and the words (the header
-  // and the skip link swap to off white at once as the page passes mid grey), a beat of black, then
-  // the lights come up on the stage's canvas: on the paper with the opening shot's Kern full size
-  // (the header back to ink at once), held, then the reveal out of the paper (white); or on the
-  // reveal coming up out of the dark, his glowing bay first (bay, the stage's own lead of black
-  // under the lights).
+  // white and bay: he holds at the centre, then the lights go down to Lilo black over him, his line
+  // and the words (the header and the skip link swap to off white at once as the page passes mid
+  // grey), and the black holds while the stage starts up under it. Then in one frame: a flash back
+  // to the paper with the opening shot's Kern full size (the header back to ink at once), held, then
+  // the reveal out of the paper (white); or the reveal straight out of the dark, his bay first (bay).
   // grow: at the centre he strikes the opening shot's pose: the stage's own canvas, its flat first
   // frame, shown in the same frame as the walking drawing goes, scaled to his walking height with
   // the floor between the 3D Kern's feet on his line. It holds, then grows to its own size and
@@ -544,21 +545,19 @@
       root.classList.add('on-room');
     }
     if (!hand.dark && t >= LIGHTS.down) {
-      // black: the loader goes under it, the stage's canvas takes its place
+      // black: the loader goes under it, the stage's canvas takes its place and starts up, drawing
+      // its first frame under the black until the reveal moves
       hand.dark = true;
       el.loader.hidden = true;
       el.stage.style.opacity = '1';
-      if (OUT === 'bay') play(now, { from: 'ink', lead: LIGHTS.dark });
+      play(now, OUT === 'bay' ? { from: 'ink', lead: LIGHTS.dark } : { from: 'paper', lead: LIGHTS.dark + LIGHTS.hold });
     }
     if (!hand.up && t >= LIGHTS.down + LIGHTS.dark) {
-      // the lights come up, in one frame
+      // the black ends in one frame: bay, the reveal comes up out of it; white, a flash back to the
+      // paper, the opening shot's Kern full size on it and the header back to ink, held
       hand.up = true;
       el.lights.style.opacity = '0';
-      if (OUT === 'bay') return toShow();
-      root.classList.remove('on-room');      // on the paper: the header back to ink, at once
-    }
-    if (OUT === 'white' && t >= LIGHTS.down + LIGHTS.dark + LIGHTS.hold) {
-      play(now, { from: 'paper' });
+      if (OUT === 'white') root.classList.remove('on-room');
       toShow();
     }
   }

@@ -902,7 +902,7 @@
     f.uSolid.value = on ? 1 : 0;
     f.uExposure.value = LIGHT.exposure * (1 + 0.3 * (view.flash || 0));
     fs.bright.uniforms.uRim.value.set(0, 0, 0);
-    reveal.burst = view.burst != null && view.burst >= 0 && view.burst < BURST.life;
+    reveal.burst = view.burst != null && view.burst < BURST.life;   // before it starts (below 0) it draws dark, its shaders ready
     var giant = stage.faces[0].giant;
     if (giant && (on || reveal.burst)) {
       reveal.box.setFromObject(giant.object);
