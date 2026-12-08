@@ -45,9 +45,10 @@
     endFace: 700,      // he faces us at an end, then turns and walks back
     // at 100 percent he drops what he is doing and goes back to the centre quickly
     fast: 4,           // drawings a fast step moves on at each DRAWING: three drawings, 250 ms a step
-    hold: 500          // at the centre he holds the opening shot Kern's profile (facing right), then the opening
+    hold: 500          // at the centre he strikes the opening shot Kern's pose (facing right), holds it, then it grows into the opening
   };
-  var HANDOVER = { grow: 1300, fade: 0.3, swap: 0.82 };     // ms he grows; fractions of it: the line goes, he dissolves into the stage's flat Kern
+  var HANDOVER = { grow: 1300, fade: 0.3 };     // ms he grows onto the 3D Kern's flat first frame; the fraction of it the line takes to go.
+  // At the end the stage replaces him in one frame: the two silhouettes match, so a cut shows no grey
   var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
@@ -301,7 +302,7 @@
     var turn = el.kern.getAttribute('data-turn').split(',').map(Number);
     return {
       poses: poses, advance: advance, frames: advance.length,
-      stand: +el.kern.getAttribute('data-stand'), turn: turn, front: turn[turn.length - 1],
+      stand: +el.kern.getAttribute('data-stand'), turn: turn, front: turn[turn.length - 1], strike: +el.kern.getAttribute('data-strike'),
       hip: +el.kern.getAttribute('data-hip'), step: +el.kern.getAttribute('data-step'), h: el.kern.viewBox.baseVal.height,
       steps: parseFloat(getComputedStyle(root).getPropertyValue('--steps')) || 3,
       pose: +el.kern.getAttribute('data-first'), facing: 1, where: 0, x: 0, scale: 1,
@@ -331,6 +332,7 @@
   var MOVES = {
     face: function (m) { show(kern.front); return m.ms; },
     stand: function (m) { show(kern.stand); return m.ms; },
+    strike: function (m) { kern.facing = 1; show(kern.strike); return m.ms; },
     toFront: function (m, t) { show(kern.turn[Math.min(kern.turn.length - 1, Math.floor(t / WALK.turn))]); return WALK.turn * kern.turn.length; },
     toSide: function (m, t) {
       var per = m.quick ? DRAWING : WALK.turn;
@@ -362,7 +364,7 @@
       return ms;
     },
     go: function () { load(); return 0; },
-    reveal: function () { show(kern.stand); begin(clock.t); return 0; }
+    reveal: function () { begin(clock.t); return 0; }
   };
 
   var FAST = function () { return { kind: 'step', fast: true, k0: 0, fastAt: 0 }; };
@@ -385,9 +387,10 @@
   // Once every byte is here and counted, with the opening shot drawn.
   function loaded() { return view.ready && view.fill === 1 && stageReady; }
 
-  // Hurrying, at a whole step: on to the centre, or there, the opening shot's profile, held, then the opening.
+  // Hurrying, at a whole step: on to the centre, or there, the opening shot's pose, held, then the opening.
+  var STRIKE = function () { return [{ kind: 'strike', ms: WALK.hold }, { kind: 'reveal' }]; };
   function home() {
-    if (kern.where === 0) return (kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]).concat([{ kind: 'stand', ms: WALK.hold }, { kind: 'reveal' }]);
+    if (kern.where === 0) return (kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]).concat(STRIKE());
     var dir = -Math.sign(kern.where);
     return (kern.facing === dir ? [] : [{ kind: 'reverse', dir: dir }]).concat([FAST()]);
   }
@@ -402,7 +405,7 @@
       var k = Math.min(kern.pose, kern.frames - 1), at = m.from + kern.facing * kern.advance[k] / kern.step, dir = -Math.sign(at);
       if (dir === 0 && k === 0) {           // not yet off the centre: the profile from here
         kern.where = m.from;
-        next = (kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]).concat([{ kind: 'stand', ms: WALK.hold }, { kind: 'reveal' }]);
+        next = (kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]).concat(STRIKE());
       } else if (dir === kern.facing) {
         m.fast = true;
         m.k0 = k;
@@ -413,7 +416,7 @@
         next = [{ kind: 'reverse', dir: dir }, { kind: 'step', from: m.from - dir, fast: true, k0: kern.frames - k, fastAt: 0 }];
       }
     } else if (kern.where === 0) {
-      next = [{ kind: 'toSide', dir: 1, quick: true }, { kind: 'stand', ms: WALK.hold }, { kind: 'reveal' }];
+      next = [{ kind: 'toSide', dir: 1, quick: true }].concat(STRIKE());
     } else {
       var to = -Math.sign(kern.where);
       if (kern.pose > kern.stand) next = [{ kind: 'toSide', dir: to, quick: true }, FAST()];          // turned to us, or turning
@@ -444,13 +447,13 @@
     if (phase === 'load') drawKern();
   }
 
-  // ── The handover: he grows into the flat Kern of the opening shot ───────
+  // ── The handover: his strike grows onto the 3D Kern's flat first frame, which takes over ──
   var hand = { at: -1, from: null, to: null };
 
   function begin(now) {
     phase = 'handover';
     hand.at = now;
-    var ink = kern.poses[kern.stand].getBoundingClientRect();
+    var ink = kern.poses[kern.strike].getBoundingClientRect();
     var to = Stage.kernRect(), toLeft = to.left != null ? to.left : to.x, toTop = to.top != null ? to.top : to.y;
     hand.from = { x: ink.left + ink.width / 2, y: ink.bottom, h: ink.height };
     hand.to = { x: toLeft + to.width / 2, y: toTop + to.height, h: to.height };
@@ -473,9 +476,6 @@
     var rest = 1 - smooth(t / HANDOVER.fade);
     el.fill.parentNode.style.opacity = rest.toFixed(3);
     el.status.style.opacity = rest.toFixed(3);
-    var up = smooth((t - HANDOVER.swap) / (1 - HANDOVER.swap));
-    el.stage.style.opacity = up.toFixed(3);
-    el.kern.style.opacity = (1 - up).toFixed(3);
     if (t >= 1) {
       el.loader.hidden = true;
       el.stage.style.opacity = '1';
