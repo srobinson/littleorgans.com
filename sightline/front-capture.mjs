@@ -16,7 +16,9 @@
 //     frames: per frame, real pointer moves, wheels and clicks (Input.dispatchMouseEvent), one
 //     clock step of dt, one screenshot. With "slow": S the network is Fast 4G slowed S times and
 //     each frame waits for its own S x dt of real time since navigation, so the page's stepped
-//     clock sees bytes arrive at the Fast 4G rate.
+//     clock sees bytes arrive at the Fast 4G rate ("down": B/s sets a slower line). A step's "key"
+//     presses a key on whatever has focus. With "reduceMotion": true the page is opened
+//     with prefers-reduced-motion: reduce. A route may act by frame too: route(k, frame).
 //
 //   node sightline/front-capture.mjs accuracy <loader-dir> <serve.jsonl> <out.md> <out.mp4> <sha> [title]
 //     Reads a loader run and front-serve.py's log of the same load: the loader's 100 percent total
@@ -147,10 +149,12 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
     await page.send('Page.enable');
     await page.send('Runtime.enable');
     const S = plan.slow || 1;
-    if (plan.throttle || plan.slow) {
+    if (plan.throttle || plan.slow || plan.down) {
+      const net = plan.down ? { ...FAST_4G, downloadThroughput: plan.down } : FAST_4G;   // "down": a slower line than Fast 4G, B/s
       await page.send('Network.enable');
-      await page.send('Network.emulateNetworkConditions', { ...FAST_4G, latency: FAST_4G.latency * S, downloadThroughput: FAST_4G.downloadThroughput / S, uploadThroughput: FAST_4G.uploadThroughput / S });
+      await page.send('Network.emulateNetworkConditions', { ...net, latency: net.latency * S, downloadThroughput: net.downloadThroughput / S, uploadThroughput: net.uploadThroughput / S });
     }
+    if (plan.reduceMotion) await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     const mouse = (type, x, y, extra = {}) => page.send('Input.dispatchMouseEvent', { type, x, y, ...extra });
     const startedAt = Date.now();
     await page.send('Page.navigate', { url });
@@ -159,6 +163,11 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
       if (step.wait) await sleep(step.wait);
       if (step.until) for (let i = 0; i < 600 && !(await evaluate(page, step.until).catch(() => false)); i++) await sleep(50);
       if (step.move) await mouse('mouseMoved', step.move[0], step.move[1]);
+      if (step.key) {    // a real key press on whatever has focus: "Enter" or " "
+        const k = { key: step.key, code: step.key === ' ' ? 'Space' : step.key, windowsVirtualKeyCode: step.key === ' ' ? 32 : 13, text: step.key === ' ' ? ' ' : '\r' };
+        await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...k });
+        await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.windowsVirtualKeyCode });
+      }
       if (step.eval) step.result = await evaluate(page, step.eval);
       if (step.shot) {
         const r = await page.send('Page.captureScreenshot', { format: 'png' });

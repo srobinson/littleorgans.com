@@ -68,6 +68,56 @@ html.on-room .top .door {
   font-family: "Lilo Door", "Barlow Semi Condensed", sans-serif;
 }
 
+/* ---------- Skip intro: bottom centre, quiet, in the door line's face, the header's two colours ---------- */
+.skip {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: .3em;
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--ink);
+  font: 600 1.0625rem / 1 "Lilo Door", "Barlow Semi Condensed", sans-serif;
+  letter-spacing: -.005em;
+  text-decoration: underline 1px;
+  text-underline-offset: .22em;
+}
+
+.skip svg {
+  width: .75em;
+  height: .75em;
+  flex: none;
+}
+
+html.on-room .skip {
+  color: var(--paper);
+}
+
+html.on-room .skip:focus-visible {
+  outline-color: var(--paper);
+}
+
+html.is-page .skip {
+  visibility: hidden;
+}
+
+/* A calm start (index.html's head sets it): the page from first paint, no loader, no hall
+   (sightline.js fetches neither). */
+html.is-calm .loader,
+html.is-calm .skip,
+html.is-calm .stage,
+html.is-calm .titles {
+  display: none;
+}
+
+html.is-calm .page {
+  opacity: 1;
+}
+
 /* ---------- The loader ---------- */
 .loader {
   position: fixed;

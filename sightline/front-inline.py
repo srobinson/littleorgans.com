@@ -57,6 +57,7 @@ START = 2 / 3        # the cycle's place where a step of sightline.js starts: up
 BACK = (START - 0.5) * STEP   # the planted ankle behind the hip there
 STAND_FRONT = 0.3    # standing, the front ankle ahead of the hip
 DOOR = "Your agent, my agent. Let's connect."   # index.html's h1, letter for letter
+SKIP = "Skip intro"                              # index.html's skip link, set in the same face
 DOOR_FONT = ROOT / "assets" / "fonts" / "BarlowSemiCondensed-SemiBold.woff2"
 STATUS_FONT = ROOT / "assets" / "fonts" / "Barlow-Medium.woff2"
 # every word sightline.js's words() can write, besides the manifest's labels
@@ -337,7 +338,7 @@ def main():
     icon = '<link rel="icon" href="data:image/x-icon;base64,' + base64.b64encode((ROOT / "favicon.ico").read_bytes()).decode() + '">'
     parts = {
         "loader-kern": svg,
-        "faces": faces(("Lilo Door", 600, DOOR_FONT, DOOR), ("Lilo Status", 500, STATUS_FONT, STATUS + " " + labels)),
+        "faces": faces(("Lilo Door", 600, DOOR_FONT, DOOR + " " + SKIP), ("Lilo Status", 500, STATUS_FONT, STATUS + " " + labels)),
         "favicon": icon,
         "style": "<style>\n" + css + "</style>",
         "script": "<script>\n" + script + "</script>",

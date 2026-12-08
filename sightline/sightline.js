@@ -9,7 +9,11 @@
 // time left at the measured speed. Once everything is here, the next time he walks through the
 // centre he stops there, turns to us a moment, then turns and grows into the flat Kern of the
 // opening shot, and the stage (hall.js, window.SightlineStage) plays its turntable. The first scroll
-// or a click sends the hall back and away until it is gone; only then does the page come in. One
+// or a click sends the hall back and away until it is gone; only then does the page come in.
+// "Skip intro" (bottom centre, from first paint) goes to the page at any moment: during the load at
+// once, the hall's fetches aborted; during the turntable by the same exit, twice as fast. A calm
+// start (html.is-calm, decided in index.html's head: ?calm, or reduced motion once that is turned
+// on) has the page from first paint and never fetches the hall. One
 // clock drives this layer, so `window.sightline.tick` can step a capture exactly as it plays.
 //
 // index.html carries this script, its styles and every face and picture first paint needs inline
@@ -45,8 +49,11 @@
   var HANDOVER = { grow: 1300, fade: 0.3, swap: 0.82 };     // ms he grows; fractions of it: the line goes, he dissolves into the stage's flat Kern
   var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
   var TITLE_FADE = 450; // ms
-  var EXIT = { page: 650, rise: 28, header: 0.44 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
-  // header: the fraction of the stage's exitMs at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink
+  var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
+  // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
+  // skip: the fraction of the exit over which the skip link fades
+  var SKIP = { fast: 0.5, fade: 250, wait: 1500 };   // the turntable's exit runs this much of its time; during the load: ms the loader
+  // takes to go, and the most the page waits for its faces before it comes in anyway
 
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
@@ -58,7 +65,7 @@
   var el = {
     stage: document.getElementById('stage'), loader: document.getElementById('loader'), kern: document.getElementById('kern'),
     fill: document.getElementById('fill'), status: document.getElementById('status'), titles: document.getElementById('titles'),
-    top: document.getElementById('top'), page: document.getElementById('page')
+    top: document.getElementById('top'), page: document.getElementById('page'), skip: document.getElementById('skip')
   };
 
   // ── The clock ───────────────────────────────────────────────────────────
@@ -67,7 +74,7 @@
   // The loader's time: real time, or under ?capture the stepped clock, so a capture made with the
   // network slowed in step with it shows the speed and time left the load really had.
   var at = function () { return clock.manual ? clock.t : performance.now(); };
-  var phase = 'load';   // load → handover → show → exit → page
+  var phase = 'load';   // load → handover → show → exit → page; skip from load or handover → page
   var Stage = null;     // window.SightlineStage once its scripts have run
 
   // ── Bytes ───────────────────────────────────────────────────────────────
@@ -82,7 +89,9 @@
     samples: [],        // [time, arrived]
     cost: [],           // [what, at, ms]: the main thread the stage's scripts and set up took
     gaps: [],           // [at, ms]: frames the page could not draw on time
-    startedAt: -1, failed: ''
+    startedAt: -1, failed: '',
+    abort: new AbortController(),   // the hall's fetches, stopped by the skip
+    skipped: false
   };
 
   function absolute(url) { return new URL(url, document.baseURI).href; }
@@ -113,10 +122,14 @@
     return { got: got, of: of, label: label, ready: ready, planned: meter.files.length > 0 };
   }
 
+  // the page's own faces and pictures, which the skip still brings
+  function forPage(file) { return file.kind === 'font' || file.kind === 'image'; }
+
   // One file, read as it streams: each chunk counted the moment it lands.
   function stream(file, onChunk) {
     meter.mine[absolute(file.url)] = true;
-    return fetch(file.url).then(function (res) {
+    file.started = true;
+    return fetch(file.url, forPage(file) ? {} : { signal: meter.abort.signal }).then(function (res) {
       if (!res.ok) throw new Error(file.url + ': ' + res.status);
       var reader = res.body.getReader(), parts = [];
       function read() {
@@ -156,14 +169,15 @@
         return { id: a.id, url: a.url, label: a.label, kind: a.kind, family: a.family, weight: a.weight, bytes: a.bytes, got: 0, done: false };
       });
       meter.samples = [];   // the speed is measured on the hall's own bytes, from here
-      next(0);
+      if (meter.skipped) pageAssets();
+      else next(0);
     }).catch(fail);
   }
 
   // Files are asked for in the manifest's order, each a little before the one ahead ends.
   var asked = 0;
   function next(i) {
-    if (i >= meter.files.length || i < asked) return;
+    if (meter.skipped || i >= meter.files.length || i < asked) return;
     asked = i + 1;
     var f = meter.files[i];
     stream(f, function () {
@@ -180,6 +194,7 @@
   // page as they arrive. The stage starts, and takes its giants, only while Kern stands still: its
   // set up and first draw hold the main thread for a frame or more, which a step would show.
   function adopt() {
+    if (meter.skipped) return givePage();
     for (var i = 0; i < meter.files.length; i++) {
       var f = meter.files[i];
       if (f.kind !== 'script' || f.ran) continue;
@@ -201,15 +216,33 @@
     }
     meter.files.forEach(function (g) {
       if (g.kind === 'script' || !g.data || g.given || (g.kind === 'binary' && !(Stage && still))) return;
-      var t2 = performance.now();
-      if (g.kind === 'font') document.fonts.add(new FontFace(g.family, g.data, { weight: String(g.weight) }));
-      else if (g.kind === 'image') picture(g);
-      else Stage.provide(g.id, g.data);
-      meter.cost.push(['provide ' + g.id, t2, performance.now() - t2]);
-      g.given = true;
-      g.data = null;
+      give(g);
     });
   }
+
+  function give(g) {
+    var t2 = performance.now();
+    if (g.kind === 'font') document.fonts.add(new FontFace(g.family, g.data, { weight: String(g.weight) }));
+    else if (g.kind === 'image') picture(g);
+    else Stage.provide(g.id, g.data);
+    meter.cost.push(['provide ' + g.id, t2, performance.now() - t2]);
+    g.given = true;
+    g.data = null;
+  }
+
+  // Skipped: only the page's faces and pictures, whatever of them is not already on its way.
+  function pageAssets() {
+    meter.files.forEach(function (f) {
+      if (!forPage(f) || f.started) return;
+      stream(f).then(function (buf) { f.data = buf; givePage(); }).catch(fail);
+    });
+  }
+
+  function givePage() {
+    meter.files.forEach(function (g) { if (forPage(g) && g.data && !g.given) give(g); });
+  }
+
+  function pageReady() { return meter.files.length > 0 && meter.files.every(function (f) { return !forPage(f) || f.given; }); }
 
   // The page's pictures wait in data-src for their bytes, so first paint fetches none.
   function picture(file) {
@@ -220,6 +253,7 @@
   }
 
   function fail(err) {
+    if (meter.skipped && err && err.name === 'AbortError') return;
     meter.failed = 'Could not load the hall. Reload to try again.';
     if (window.console) console.error(err);
   }
@@ -418,38 +452,76 @@
   }
 
   // ── The exit, in two steps: the hall goes back and away; then the page comes in ──
-  var out = { at: -1, ms: 1100, gone: -1 };
+  var out = { at: -1, ms: 1100, page: EXIT.page, gone: -1 };
 
-  function leave() {
+  // fast: the skip's exit, in SKIP.fast of the time
+  function leave(fast) {
     if (phase !== 'show') return;
+    var k = fast === true ? SKIP.fast : 1;
     phase = 'exit';
     out.at = clock.t;
-    out.ms = Stage.exitMs || out.ms;
+    out.ms = (Stage.exitMs || out.ms) * k;
+    out.page = EXIT.page * k;
     root.classList.remove('is-show');
-    Promise.resolve(Stage.exit()).then(function () { out.gone = clock.t; });
+    Promise.resolve(Stage.exit(out.ms)).then(function () { out.gone = clock.t; });
   }
 
   function away(now) {
     // the header swaps back to ink, at once, as the paper closing in round the hall reaches it
-    if ((now - out.at) / out.ms >= EXIT.header) root.classList.remove('on-room');
-    if (out.gone < 0) return;
-    var e = easeOut((now - out.gone) / EXIT.page);
+    var f = (now - out.at) / out.ms;
+    if (f >= EXIT.header) root.classList.remove('on-room');
+    el.skip.style.opacity = (1 - clamp(f / EXIT.skip, 0, 1)).toFixed(3);
+    if (out.gone >= 0) pageIn(now);
+  }
+
+  // The page comes in: it fades up and rises a little, then is the page.
+  function pageIn(now) {
+    var e = easeOut((now - out.gone) / out.page);
     el.page.style.opacity = e.toFixed(3);
     el.page.style.transform = 'translateY(' + ((1 - e) * EXIT.rise).toFixed(2) + 'px)';
-    if (e >= 1) {
-      phase = 'page';
-      el.page.style.opacity = el.page.style.transform = '';
-      el.page.inert = false;
-      root.classList.add('is-page');
-    }
+    if (e >= 1) toPage();
   }
+
+  function toPage() {
+    phase = 'page';
+    el.page.style.opacity = el.page.style.transform = '';
+    el.page.inert = false;
+    root.classList.add('is-page');
+  }
+
+  // ── Skip intro ──────────────────────────────────────────────────────────
+  // During the load: the loader goes, the hall's fetches stop, the page comes in once its faces are
+  // here (SKIP.wait at the most). During the turntable: the exit, faster.
+  function skip() {
+    if (phase === 'show') return leave(true);
+    if (phase !== 'load' && phase !== 'handover') return;
+    meter.skipped = true;
+    meter.abort.abort();
+    if (Stage) Stage.exit(0);
+    phase = 'skip';
+    out.at = clock.t;
+    out.page = EXIT.page;
+    root.classList.remove('is-show', 'on-room');
+    el.stage.style.opacity = '0';
+    if (meter.startedAt < 0) load();            // before the beat: the manifest for the page's own files
+    else if (meter.files.length) pageAssets();  // else the manifest's own handler sends for them
+  }
+
+  function skipping(now) {
+    var t = clamp((now - out.at) / SKIP.fade, 0, 1);
+    el.loader.style.opacity = el.skip.style.opacity = (1 - t).toFixed(3);
+    if (out.gone < 0 && t >= 1 && (pageReady() || now - out.at >= SKIP.wait)) out.gone = now;
+    if (out.gone >= 0) pageIn(now);
+  }
+
+  el.skip.addEventListener('click', skip);
 
   window.addEventListener('wheel', function (e) {
     if (phase === 'page') return;
     e.preventDefault();
     leave();
   }, { passive: false });
-  el.stage.addEventListener('click', leave);
+  el.stage.addEventListener('click', function () { leave(false); });
   window.addEventListener('keydown', function (e) {
     if (phase === 'page' || e.target !== document.body) return;
     if (['ArrowDown', 'PageDown', 'End', ' ', 'Spacebar'].indexOf(e.key) < 0) return;
@@ -465,6 +537,7 @@
     if (phase === 'handover') handover(now);
     if (phase === 'show' && !root.classList.contains('on-room') && now - hand.played >= ROOM_AT) root.classList.add('on-room');
     if (phase === 'exit') away(now);
+    if (phase === 'skip') skipping(now);
     fadeTitles(dt);
   }
 
@@ -518,7 +591,7 @@
         time: clock.t, phase: phase, got: t.got, of: t.of, ready: t.ready, label: t.label, words: el.status.textContent,
         shell: meter.shell, manifest: meter.manifest && meter.manifest.got, startedAt: meter.startedAt, cost: meter.cost, gaps: meter.gaps,
         files: meter.files.map(function (f) { return { id: f.id, bytes: f.bytes, got: f.got, done: f.done }; }),
-        stageReady: stageReady, facing: facing,
+        stageReady: stageReady, facing: facing, skipped: meter.skipped,
         kern: { move: kern.move && kern.move.kind, where: kern.where, facing: kern.facing, pose: kern.pose, x: kern.x },
         exit: { at: out.at, gone: out.gone, page: +(el.page.style.opacity || (phase === 'page' ? 1 : 0)) },
         header: ['.logo', '.line'].map(function (s) {
@@ -530,11 +603,19 @@
   };
 
   // ── Start: he faces us at first paint; a beat later the fetches start and he sets off left ──
-  measureKern();
-  kern.queue = [{ kind: 'go' }, { kind: 'toSide', dir: -1 }, { kind: 'step' }];
-  kern.move = { kind: 'face', ms: WALK.beat, t: 0 };
-  show(kern.front);
-  drawKern();
+  // A calm start: the page is there from first paint (sightline.css) and only its own faces and
+  // pictures are fetched.
+  if (root.classList.contains('is-calm')) {
+    meter.skipped = true;
+    load();
+    toPage();
+  } else {
+    measureKern();
+    kern.queue = [{ kind: 'go' }, { kind: 'toSide', dir: -1 }, { kind: 'step' }];
+    kern.move = { kind: 'face', ms: WALK.beat, t: 0 };
+    show(kern.front);
+    drawKern();
+  }
   clock.last = performance.now();
   window.requestAnimationFrame(frame);
   window.addEventListener('resize', function () { if (phase === 'load') { measureKern(); kern.x = kern.where * kern.step * kern.scale; drawKern(); } });
