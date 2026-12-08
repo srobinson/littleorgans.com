@@ -59,8 +59,9 @@
   // ms: he holds at the centre; the curtain closes (faster and faster, to a hard meet in the
   // middle: progress to the power ease), stays shut while the stage starts up under it, opens (white:
   // fast off the meet, settling at the sides) and the opening shot is held on the paper; reveal:
-  // white's reveal out of the paper, snappier than the stage's own (bay keeps that)
-  var CURTAIN = { centre: 400, close: 250, shut: 1200, open: 250, hold: 1500, ease: 2.5, reveal: 300 };
+  // white's reveal out of the paper, snappier than the stage's own (bay keeps that); meet: px (not
+  // ms) each panel reaches past the middle once shut, so they overlap there (drawCurtain)
+  var CURTAIN = { centre: 400, close: 250, shut: 1200, open: 250, hold: 1500, ease: 2.5, reveal: 300, meet: 2 };
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
@@ -525,9 +526,11 @@
     return Math.pow(1 - clamp((t - opens) / c.open, 0, 1), c.ease);
   }
 
-  // each panel clipped to its side, in whole pixels, so they meet with no seam
+  // each panel clipped to its side in its own box's terms (never the window's measure, which a phone
+  // may round apart from the box), reaching CURTAIN.meet px past the middle once shut, so the two
+  // overlap and no fraction of a device pixel shows between them at any width or pixel ratio
   function drawCurtain(k) {
-    var w = window.innerWidth, edge = Math.round(w / 2 * k), rest = (w - edge) + 'px';
+    var rest = 'calc(' + (100 - 50 * k).toFixed(4) + '% - ' + (CURTAIN.meet * k).toFixed(3) + 'px)';
     panels[0].style.clipPath = 'inset(0 ' + rest + ' 0 0)';
     panels[1].style.clipPath = 'inset(0 0 0 ' + rest + ')';
   }
