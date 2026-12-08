@@ -7,8 +7,9 @@
 //     DevTools' preset: 165 ms, 1,012,500 B/s down, 168,750 B/s up); "none" leaves the network
 //     alone; a number sets the download rate at Fast 4G's latency. Writes frames/ (the page's own
 //     screencast, each frame stamped), net.json (every byte arrival the browser saw) and page.json
-//     (the loader's state every 50 ms; the page's paint and resource timing at the end), until the
-//     stage has played for a few seconds.
+//     (the loader's state every 50 ms; the page's paint and resource timing and the frame each
+//     phase of the page and the stage began, marks, at the end), until the stage has played for a
+//     few seconds.
 //
 //   node sightline/front-capture.mjs steps <url> <out-dir> <plan.json> [width height]
 //     The page opened with ?capture so its clock waits; each plan step can wait real time, wait
@@ -113,6 +114,15 @@ async function loader(url, out, network = 'fast4g') {
       page.send('Page.screencastFrameAck', { sessionId: p.sessionId }).catch(() => {});
     });
     await page.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: 1440, maxHeight: 900, everyNthFrame: 1 });
+    // marks: the frame (ms from navigation) each phase of the page and of the stage began
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__marks = [];
+      (function watch() {
+        var page = window.sightline && window.sightline.state().phase, stage = null;
+        try { stage = window.SightlineStage.state().phase; } catch (e) {}
+        var key = page + ':' + stage, last = window.__marks[window.__marks.length - 1];
+        if (!last || last.key !== key) window.__marks.push({ key: key, page: page, stage: stage, t: performance.now() });
+        requestAnimationFrame(watch);
+      })();` });
     await sleep(300);
     const start = Date.now() / 1000;
     await page.send('Page.navigate', { url });
@@ -134,7 +144,7 @@ async function loader(url, out, network = 'fast4g') {
     const timing = await evaluate(page, `({ paint: performance.getEntriesByType('paint').map((e) => [e.name, e.startTime]),
       resources: performance.getEntriesByType('resource').map((e) => [e.name, e.startTime, e.responseEnd, e.encodedBodySize]),
       navigation: performance.getEntriesByType('navigation').map((e) => [e.name, e.responseEnd, e.encodedBodySize, e.domContentLoadedEventEnd]),
-      timeOrigin: performance.timeOrigin })`);
+      timeOrigin: performance.timeOrigin, marks: window.__marks })`);
     fs.writeFileSync(path.join(out, 'net.json'), JSON.stringify({ clock: net.clock, start, requests: Object.values(net.requests) }));
     fs.writeFileSync(path.join(out, 'page.json'), JSON.stringify({ frames, states, timing }));
     console.log(`${frames.length} frames, ${states.length} states, ${Object.keys(net.requests).length} requests`);
