@@ -273,6 +273,27 @@ html.is-page .page {
   padding-block-start: 20cqw;
 }
 
+/* ---------- Portrait phones and tall screens (site.css's query): the header stacks the door line
+   under the logo, so it takes its own place in the flow and the words follow it at their own step
+   (site.css .words). Its room is only as tall as the logo and the door line: no picture here. ---------- */
+@media (max-width: 679px) and (max-aspect-ratio: 1 / 1), (max-aspect-ratio: 4 / 5) {
+  html {
+    --kern-h: min(29svh, (100vw - 48px) / 1.6);   /* the loader's line clears both edges by 24px (.walk) */
+  }
+
+  .top {
+    position: relative;
+  }
+
+  .top .room {
+    min-height: 0;
+  }
+
+  .page .words {
+    padding-block-start: 48px;
+  }
+}
+
 /* His poses: one shown at a time (sightline.js). */
 .kern path[hidden] {
   display: none;
