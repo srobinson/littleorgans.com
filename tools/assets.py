@@ -131,7 +131,8 @@ def main():
     if args.check:
         stale = stamp_all(check=True)
         if stale:
-            sys.exit("assets.py: stale versions in " + ", ".join(stale) + "; run python3 tools/assets.py --deps <dir>")
+            sys.exit("assets.py: stale versions (or _headers' immutable rules) in " + ", ".join(stale)
+                     + "; run python3 tools/assets.py --deps <dir>")
         print("assets.py: every version is current")
         return
     if not args.deps:
