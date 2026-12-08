@@ -39,6 +39,13 @@ const CHROME = '/Users/alphab/.agent-browser/browsers/chrome-156.0.8078.47/Googl
 const PORT = 9373;
 const FAST_4G = { offline: false, latency: 60 * 2.75, downloadThroughput: 9e6 / 8 * 0.9, uploadThroughput: 1.5e6 / 8 * 0.9 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// the keys a steps plan can press, as Input.dispatchKeyEvent takes them
+const KEYS = {
+  Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+  ' ': { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
+  ArrowLeft: { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 },
+  ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }
+};
 
 async function launch(width, height) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'front-capture-'));
@@ -180,9 +187,9 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
       if (step.wait) await sleep(step.wait);
       if (step.until) for (let i = 0; i < 600 && !(await evaluate(page, step.until).catch(() => false)); i++) await sleep(50);
       if (step.move) await mouse('mouseMoved', step.move[0], step.move[1]);
-      if (step.key) {    // a real key press on whatever has focus: "Enter" or " "
-        const k = { key: step.key, code: step.key === ' ' ? 'Space' : step.key, windowsVirtualKeyCode: step.key === ' ' ? 32 : 13, text: step.key === ' ' ? ' ' : '\r' };
-        await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...k });
+      if (step.key) {    // a real key press on whatever has focus: "Enter", " ", "ArrowLeft" or "ArrowRight"
+        const k = KEYS[step.key];
+        await page.send('Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', ...k });
         await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.windowsVirtualKeyCode });
       }
       if (step.eval) step.result = await evaluate(page, step.eval);

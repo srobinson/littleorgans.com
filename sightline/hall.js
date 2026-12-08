@@ -54,7 +54,13 @@
     max: 36,         // CSS px a smear is at the most
     dead: 0.6,       // CSS px of motion per 60 fps frame below which nothing smears (the lens's idle drift)
     reach: 18,       // CSS px round a pixel looked at for a longer motion to follow
-    samples: 20
+    samples: 32,     // along a smear: enough for the spin's longest without grain
+    // while the wall turns (view.blur): a longer shutter and a longer longest smear, so the blur is
+    // strong at its peak speed; it still follows the speed, so a giant lands crisp. whip: the turn
+    // from one giant to the next; spin: the full turn through all four, a streak
+    // (reach grown with the longest smear, so a long streak fades off instead of stopping short)
+    whip: { shutter: 1.6, max: 72, reach: 36 },
+    spin: { shutter: 3, max: 160, reach: 80 }
   };
 
   var renderer, scene, world, camera, floor;
@@ -403,9 +409,11 @@
         '  vec3 here = texture2D(tSrc, vUv).rgb;',
         '  vec2 own = motion(vUv), lead = own;',
         // the longest motion within reach leads, so a moving edge smears over the still room beside it
-        '  for (int k = 0; k < 8; k++) {',
-        '    float a = float(k) * 0.7853982;',
-        '    vec2 m = motion(vUv + vec2(cos(a), sin(a)) * uReach / uRes);',
+        // (two rings, the inner turned half a step, so the lead changes gradually across a long streak)
+        '  for (int k = 0; k < 16; k++) {',
+        '    float a = float(k) * 0.3926991;',
+        '    float r = k - k / 2 * 2 == 0 ? uReach : uReach * 0.5;',
+        '    vec2 m = motion(vUv + vec2(cos(a), sin(a)) * r / uRes);',
         '    if (dot(m, m) > dot(lead, lead)) lead = m;',
         '  }',
         '  float len = length(lead);',
@@ -437,8 +445,9 @@
   }
 
   // The velocity pass and the smear into rt.mb; then each surface's world matrix and the lens are
-  // kept for the next frame. A frame after a pause (or the first) has no motion.
-  function smear(t) {
+  // kept for the next frame. A frame after a pause (or the first) has no motion. kind: how the wall
+  // is turning ('whip' or 'spin', MB's), or '' at rest.
+  function smear(t, kind) {
     nowViewProj = nowViewProj || new T.Matrix4();
     nowViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     var dt = thenT < 0 ? 0 : t - thenT;
@@ -461,10 +470,11 @@
     m.tSrc.value = rt.main.texture;
     m.tVel.value = rt.vel.texture;
     m.uRes.value.set(size.w, size.h);
-    m.uScale.value = fresh ? 0 : MB.shutter * (1 / 60) / dt;   // this frame's motion as a 60 fps frame's, times the shutter
-    m.uMax.value = MB.max;
+    var blur = MB[kind] || MB;
+    m.uScale.value = fresh ? 0 : blur.shutter * (1 / 60) / dt;   // this frame's motion as a 60 fps frame's, times the shutter
+    m.uMax.value = blur.max;
     m.uDead.value = MB.dead;
-    m.uReach.value = MB.reach;
+    m.uReach.value = blur.reach;
     m.uSeed.value = (t * 61.7) % 97;
     pass(fs.motion, rt.mb);
 
@@ -742,11 +752,11 @@
   // ── Giants ──────────────────────────────────────────────────────────────
   // Put a giant on a face: one instance per face and giant, made once. Returns false while his
   // figure is not loaded.
-  function seat(k, name) {
-    var face = stage.faces[k];
-    if (face.name === name) return true;
+  // a giant's figure for face k, built the first time (which takes a while: the stage warms the
+  // ones it will seat mid turn first); null until his file is here
+  function figure(k, name) {
     var F = window.SightlineFigures;
-    if (!F || !F.ready(name)) return false;
+    if (!F || !F.ready(name)) return null;
     var id = k + ':' + name;
     if (!seated[id]) {
       var fig = F.create(name);
@@ -758,8 +768,16 @@
       fig.name = name;
       seated[id] = fig;
     }
+    return seated[id];
+  }
+
+  function seat(k, name) {
+    var face = stage.faces[k];
+    if (face.name === name) return true;
+    var fig = figure(k, name);
+    if (!fig) return false;
     if (face.giant) face.seat.remove(face.giant.object);
-    face.giant = seated[id];
+    face.giant = fig;
     face.name = name;
     face.seat.add(face.giant.object);
     dress(face, GIANTS[name]);
@@ -815,7 +833,7 @@
 
   // view: { x, y, z, fov, horizon, reveal, t, angle, hue: [from, to, mix], moves: [face 0, face 1], fall }
   // and for the reveal (turntable.js solidify): from, yaw, flat, rim, open, flash, burst
-  var reveal = { solid: false, burst: false, origin: new T.Vector2(0.5, 0.5), open: 0, centre: new T.Vector3(), half: new T.Vector3(), box: new T.Box3() };
+  var reveal = { solid: false, burst: false, life: BURST.life, origin: new T.Vector2(0.5, 0.5), open: 0, centre: new T.Vector3(), half: new T.Vector3(), box: new T.Box3() };
   function render(view) {
     stage.group.rotation.y = view.angle;
     life(view);
@@ -869,7 +887,7 @@
     }
 
     // motion blur (off with ?noblur): the lit room smeared along its motion
-    var lit = BLUR ? smear(view.t) : rt.main;
+    var lit = BLUR ? smear(view.t, view.blur) : rt.main;
     var flat = BLUR && reveal.solid ? smearFlat() : rt.flat;
 
     // bloom: two widths
@@ -904,7 +922,9 @@
     f.uSolid.value = on ? 1 : 0;
     f.uExposure.value = LIGHT.exposure * (1 + 0.3 * (view.flash || 0));
     fs.bright.uniforms.uRim.value.set(0, 0, 0);
-    reveal.burst = view.burst != null && view.burst < BURST.life;   // before it starts (below 0) it draws dark, its shaders ready
+    // a shorter reveal (view.pace) plays the dust faster and shorter lived, so it is done when the reveal is
+    reveal.life = BURST.life / (view.pace || 1);
+    reveal.burst = view.burst != null && view.burst < reveal.life;   // before it starts (below 0) it draws dark, its shaders ready
     var giant = stage.faces[0].giant;
     if (giant && (on || reveal.burst)) {
       reveal.box.setFromObject(giant.object);
@@ -935,7 +955,8 @@
     if (reveal.burst) {
       var u = stage.burst.material.uniforms;
       u.uT.value = view.burst;
-      u.uShutter.value = BLUR ? BURST.shutter * MB.shutter : 0;
+      u.uLife.value = reveal.life;
+      u.uShutter.value = BLUR ? BURST.shutter * MB.shutter * (view.pace || 1) : 0;   // a frame of the dust's own clock
       u.uCentre.value.copy(reveal.centre);
       u.uHalf.value.copy(reveal.half).multiply(BURST_FROM);
       u.uView.value.set(size.w * size.pr, size.h * size.pr);
@@ -1072,6 +1093,7 @@
 
   window.SightlineHall = {
     DIM: DIM, GIANTS: GIANTS, init: init, resize: resize, render: render, paper: paper, seat: seat,
+    warm: function (k, name) { return !!figure(k, name); },
     project: project, rectOf: rectOf, openAt: openAt,
     seated: function () { return stage.faces.map(function (f) { return f.name; }); },
     giantObject: function (k) { return stage.faces[k].giant && stage.faces[k].giant.object; }   // for checks: a giant's own pose

@@ -58,8 +58,9 @@
   var OUT = /[?&]reveal=grow\b/.test(search) ? 'grow' : /[?&]out=bay\b/.test(search) ? 'bay' : 'white';
   // ms: he holds at the centre; the curtain closes (faster and faster, to a hard meet in the
   // middle: progress to the power ease), stays shut while the stage starts up under it, opens (white:
-  // fast off the meet, settling at the sides) and the opening shot is held on the paper
-  var CURTAIN = { centre: 400, close: 250, shut: 1200, open: 250, hold: 1500, ease: 2.5 };
+  // fast off the meet, settling at the sides) and the opening shot is held on the paper; reveal:
+  // white's reveal out of the paper, snappier than the stage's own (bay keeps that)
+  var CURTAIN = { centre: 400, close: 250, shut: 1200, open: 250, hold: 1500, ease: 2.5, reveal: 300 };
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
@@ -573,7 +574,7 @@
       hand.shut = true;
       el.loader.hidden = true;
       el.stage.style.opacity = '1';
-      play(now, OUT === 'bay' ? { from: 'ink', lead: opens - t } : { from: 'paper', lead: opens + c.open + c.hold - t });
+      play(now, OUT === 'bay' ? { from: 'ink', lead: opens - t } : { from: 'paper', lead: opens + c.open + c.hold - t, ms: c.reveal });
     }
     if (OUT === 'bay' && t >= opens) {
       // the curtain goes in one frame on the stage's own black, the header white from here
@@ -692,6 +693,13 @@
   }, { passive: false });
   el.stage.addEventListener('click', function () { leave(false); });
   window.addEventListener('keydown', function (e) {
+    // unmarked: Left and Right turn the hall one giant back or on, by hand from then on (Stage.turn,
+    // which waits for the turntable); never with a modifier, which the browser keeps
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && phase === 'show' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      Stage.turn(e.key === 'ArrowRight' ? 1 : -1);
+      return;
+    }
     if (phase === 'page' || e.target !== document.body) return;
     if (['ArrowDown', 'PageDown', 'End', ' ', 'Spacebar'].indexOf(e.key) < 0) return;
     e.preventDefault();
