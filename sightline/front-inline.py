@@ -96,8 +96,8 @@ def main():
     svg = (f'<svg id="kern" class="kern" viewBox="0 0 {w} {h}" data-hip="{hip}" data-step="{step}" '
            f'data-advance="{",".join(f"{a:g}" for a in advance)}" aria-hidden="true">{paths}</svg>')
     font = door_font()
-    face = ('@font-face{font-family:"Lilo Door";font-weight:600;font-display:block;'
-            f'src:url({font}) format("woff2")}}')
+    face = ('<style>@font-face{font-family:"Lilo Door";font-weight:600;font-display:block;'
+            f'src:url({font}) format("woff2")}}</style>')
     page = ROOT / "sightline" / "index.html"
     page.write_text(splice(splice(page.read_text(), "loader-kern", svg), "door-font", face))
     print(f"kern: {len(shapes)} poses, {len(svg)} bytes, step {step}, hip {hip}, box {w} x {h}; door font: {len(face)} bytes")
