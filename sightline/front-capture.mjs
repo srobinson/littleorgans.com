@@ -9,8 +9,12 @@
 //     loader's state every 50 ms), until the stage has played for a few seconds.
 //
 //   node sightline/front-capture.mjs steps <url> <out-dir> <plan.json> [width height]
-//     The page opened with ?capture so its clock waits; each plan step can wait real time,
-//     evaluate script, step the clock and take a screenshot (png) named by the step.
+//     The page opened with ?capture so its clock waits; each plan step can wait real time, wait
+//     until an expression holds, evaluate script, send real input and take a screenshot, or run
+//     frames: per frame, real pointer moves, wheels and clicks (Input.dispatchMouseEvent), one
+//     clock step of dt, one screenshot. With "slow": S the network is Fast 4G slowed S times and
+//     each frame waits for its own S x dt of real time since navigation, so the page's stepped
+//     clock sees bytes arrive at the Fast 4G rate.
 //
 // Chrome is always closed through the protocol (Browser.close), never killed.
 import { spawn } from 'node:child_process';
@@ -129,23 +133,40 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
   try {
     await page.send('Page.enable');
     await page.send('Runtime.enable');
-    if (plan.throttle) { await page.send('Network.enable'); await page.send('Network.emulateNetworkConditions', FAST_4G); }
+    const S = plan.slow || 1;
+    if (plan.throttle || plan.slow) {
+      await page.send('Network.enable');
+      await page.send('Network.emulateNetworkConditions', { ...FAST_4G, latency: FAST_4G.latency * S, downloadThroughput: FAST_4G.downloadThroughput / S, uploadThroughput: FAST_4G.uploadThroughput / S });
+    }
+    const mouse = (type, x, y, extra = {}) => page.send('Input.dispatchMouseEvent', { type, x, y, ...extra });
+    const startedAt = Date.now();
     await page.send('Page.navigate', { url });
+    let frame = 0, paceFrom = 0;
     for (const step of plan.steps) {
       if (step.wait) await sleep(step.wait);
       if (step.until) for (let i = 0; i < 600 && !(await evaluate(page, step.until).catch(() => false)); i++) await sleep(50);
+      if (step.move) await mouse('mouseMoved', step.move[0], step.move[1]);
       if (step.eval) step.result = await evaluate(page, step.eval);
       if (step.shot) {
         const r = await page.send('Page.captureScreenshot', { format: 'png' });
         fs.writeFileSync(path.join(out, step.shot), Buffer.from(r.data, 'base64'));
       }
       if (step.log) console.log(step.shot || '', JSON.stringify(step.result));
-      // a run of frames: each steps the clock by dt after the expression, then a screenshot
+      // a run of frames: input, one clock step, one screenshot; numbered on from the last run
       if (step.frames) {
-        for (let i = 0; i < step.frames.count; i++) {
-          await evaluate(page, `(${step.frames.each})(${i}); window.sightline.tick(${step.frames.dt})`);
-          const r = await page.send('Page.captureScreenshot', { format: step.frames.format || 'jpeg', quality: 92 });
-          fs.writeFileSync(path.join(out, `${step.frames.prefix}${String(step.frames.from + i).padStart(5, '0')}.${step.frames.format || 'jpg'}`), Buffer.from(r.data, 'base64'));
+        const f = step.frames, path_ = f.mouse ? eval(f.mouse) : null;
+        for (let i = 0; i < f.count; i++, frame++) {
+          if (!paceFrom) paceFrom = Date.now();
+          if (S > 1) { const due = paceFrom + frame * f.dt * S; if (Date.now() < due) await sleep(due - Date.now()); }
+          const p = path_ ? path_(i) : null;
+          if (p) await mouse('mouseMoved', p[0], p[1]);
+          if (f.wheelAt === i) await mouse('mouseWheel', p ? p[0] : 700, p ? p[1] : 450, { deltaX: 0, deltaY: 120 });
+          if (f.clickAt === i) { await mouse('mousePressed', p[0], p[1], { button: 'left', clickCount: 1 }); await mouse('mouseReleased', p[0], p[1], { button: 'left', clickCount: 1 }); }
+          if (f.each) await evaluate(page, `(${f.each})(${i})`);
+          await evaluate(page, `window.sightline.tick(${f.dt})`);
+          const r = await page.send('Page.captureScreenshot', { format: f.format || 'jpeg', quality: 92 });
+          fs.writeFileSync(path.join(out, `${f.prefix}${String(frame).padStart(5, '0')}.${f.format || 'jpg'}`), Buffer.from(r.data, 'base64'));
+          if (f.log) fs.appendFileSync(path.join(out, `${f.prefix}log.jsonl`), JSON.stringify(Object.assign({ frame, real: Date.now() - startedAt }, await evaluate(page, f.log))) + '\n');
         }
       }
     }

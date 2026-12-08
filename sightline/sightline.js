@@ -28,8 +28,8 @@
     step: 620,       // ms a step takes
     turn: 420        // ms he stands at each end before turning back
   };
-  var HANDOVER = { grow: 1300, fade: 0.3, canvas: 0.55 };   // ms he grows; fractions of it: the line goes, the stage comes up
-  var ROOM_AT = 700;    // ms after play() the lit room is behind the header (hall.js's reveal)
+  var HANDOVER = { grow: 1300, fade: 0.3, swap: 0.82 };     // ms he grows; fractions of it: the line goes, he dissolves into the stage's flat Kern
+  var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
   var TITLE_FADE = 450; // ms
   var BALL = { r: 36, stiff: 260, damp: 0.78, swimStiff: 70, swimDamp: 0.7, swimMax: 9, open: 7, pickEvery: 50 };
 
@@ -48,6 +48,9 @@
   // ── The clock ───────────────────────────────────────────────────────────
   // ?capture: the clock waits for window.sightline.tick, which steps the stage's clock with it.
   var clock = { t: 0, last: 0, manual: /[?&]capture\b/.test(search) };
+  // The loader's time: real time, or under ?capture the stepped clock, so a capture made with the
+  // network slowed in step with it shows the speed and time left the load really had.
+  var at = function () { return clock.manual ? clock.t : performance.now(); };
   var phase = 'load';   // load → handover → show → exit → page
   var Stage = null;     // window.SightlineStage once its scripts have run
 
@@ -144,7 +147,7 @@
     var f = meter.files[i];
     stream(f, function () {
       var left = f.bytes - f.got;
-      if (left <= speed(performance.now()) * LOADER.lead * 1000) next(i + 1);
+      if (left <= speed(at()) * LOADER.lead * 1000) next(i + 1);
     }).then(function (buf) {
       f.data = buf;
       next(i + 1);
@@ -310,9 +313,9 @@
     var rest = 1 - smooth(t / HANDOVER.fade);
     el.fill.parentNode.style.opacity = rest.toFixed(3);
     el.status.style.opacity = rest.toFixed(3);
-    var up = smooth((t - HANDOVER.canvas) / (1 - HANDOVER.canvas));
+    var up = smooth((t - HANDOVER.swap) / (1 - HANDOVER.swap));
     el.stage.style.opacity = up.toFixed(3);
-    el.kern.style.opacity = (1 - smooth((t - 0.86) / 0.14)).toFixed(3);
+    el.kern.style.opacity = (1 - up).toFixed(3);
     if (t >= 1) {
       el.loader.hidden = true;
       el.stage.style.opacity = '1';
@@ -342,7 +345,7 @@
 
   function fadeTitles(dt) {
     Object.keys(titles).forEach(function (id) {
-      var t = titles[id], want = phase === 'show' && id === facing ? 1 : 0;
+      var t = titles[id], want = phase === 'show' && root.classList.contains('on-room') && id === facing ? 1 : 0;
       t.v = clamp(t.v + (want ? 1 : -1.6) * dt / TITLE_FADE, 0, 1);
       var e = smooth(t.v);
       t.node.style.opacity = e.toFixed(3);
@@ -365,13 +368,13 @@
       svg.appendChild(g);
       return { g: g, under: under, wire: wire };
     });
-    // the mark tile as the brand file draws it (lilo-mark-tile.svg), 18 px square
+    // the mark tile as the brand file draws it (lilo-mark-tile.svg), its tile 18 px square
     var mark = document.createElementNS(NS, 'g');
     var tile = document.createElementNS(NS, 'path');
     tile.setAttribute('fill', '#fff');
     tile.setAttribute('fill-rule', 'evenodd');
     tile.setAttribute('d', 'M850,850 L850,150 L360,150 L360,346 L654,346 L654,850 Z M150,150 L150,850 L640,850 L640,654 L346,654 L346,150 Z');
-    tile.setAttribute('transform', 'scale(0.018) translate(-500 -500)');
+    tile.setAttribute('transform', 'scale(0.026) translate(-500 -500)');
     mark.appendChild(tile);
     svg.appendChild(mark);
     el.ball.appendChild(svg);
@@ -387,9 +390,9 @@
 
   // Each ring is a circle in 3D, its axis turning on its own; drawn as the ellipse it projects to.
   var AXES = [
-    { tilt: 1.15, spin: 0.9, phase: 0 },
-    { tilt: 1.15, spin: -0.7, phase: 2.1 },
-    { tilt: 0.55, spin: 1.25, phase: 4.2 }
+    { tilt: 1.22, wobble: 0.1, spin: 1.1, phase: 0 },       // two near edge on, wheeling opposite ways
+    { tilt: 1.22, wobble: 0.1, spin: -0.8, phase: 1.7 },
+    { tilt: 0.75, wobble: 0.5, spin: 1.9, phase: 3.9 }      // one rocking through face on
   ];
 
   function spring(p, v, target, stiff, damp, dt) {
@@ -433,7 +436,7 @@
     ball.rings.forEach(function (r, k) {
       var ax = AXES[k];
       // closed: the axis tilts far over and wheels round; open: the rings lie nearly face on, nested
-      var tilt = lerp(ax.tilt, 0.16 + 0.06 * Math.sin(t * 1.3 + ax.phase), o);
+      var tilt = lerp(ax.tilt + ax.wobble * Math.sin(t * 0.8 + ax.phase), 0.16 + 0.06 * Math.sin(t * 1.3 + ax.phase), o);
       var spin = ax.phase + t * ax.spin;
       var nx = Math.sin(tilt) * Math.cos(spin), ny = Math.sin(tilt) * Math.sin(spin), nz = Math.cos(tilt);
       var rad = BALL.r * lerp(1, 1 - 0.2 * k, o);
@@ -457,7 +460,7 @@
   root.addEventListener('pointerleave', function () { ball.over = false; });
 
   // ── The exit: the hall falls away, the page comes in ────────────────────
-  var out = { at: -1, ms: 1400, done: false };
+  var out = { at: -1, ms: 1400, done: false, twin: null };
 
   function leave() {
     if (phase !== 'show') return;
@@ -466,24 +469,31 @@
     out.ms = Stage.exitMs || out.ms;
     root.classList.remove('is-show');
     ball.over = false;
+    // the header turns back to ink exactly where the paper has passed under it: its paper twin
+    // shows above the rising edge, the header itself, in ink again, below it
+    out.twin = el.top.cloneNode(true);
+    out.twin.removeAttribute('id');
+    out.twin.classList.add('is-twin');
+    out.twin.setAttribute('aria-hidden', 'true');
+    out.twin.inert = true;
+    el.top.after(out.twin);
+    root.classList.remove('on-room');
     Promise.resolve(Stage.exit()).then(function () { out.done = true; });
   }
 
   function rise(now) {
     var t = (now - out.at) / out.ms, e = inOut(t);
-    var top = (1 - e) * window.innerHeight;
-    el.page.style.transform = 'translateY(' + top.toFixed(2) + 'px)';
-    // the header turns back to ink as the paper passes under it
-    if (top <= headerBottom()) root.classList.remove('on-room');
+    var edge = (1 - e) * window.innerHeight;
+    el.page.style.transform = 'translateY(' + edge.toFixed(2) + 'px)';
+    el.top.style.clipPath = 'inset(' + edge.toFixed(2) + 'px 0 0 0)';
+    out.twin.style.clipPath = 'inset(0 0 calc(100% - ' + edge.toFixed(2) + 'px) 0)';
     if (t >= 1 && out.done) {
       phase = 'page';
-      el.page.style.transform = '';
-      root.classList.remove('on-room');
+      el.page.style.transform = el.top.style.clipPath = '';
+      out.twin.remove();
       root.classList.add('is-page');
     }
   }
-
-  function headerBottom() { return el.top.querySelector('.door').getBoundingClientRect().bottom + 12; }
 
   window.addEventListener('wheel', function (e) {
     if (phase === 'page') return;
@@ -511,7 +521,7 @@
 
   function loading(dt, now) {
     if (phase === 'handover') return handover(now);
-    var real = performance.now();
+    var real = at();
     var t = totals();
     var s = meter.samples;
     if (!s.length || s[s.length - 1][1] !== t.got) s.push([real, t.got]);
@@ -566,7 +576,11 @@
         time: clock.t, phase: phase, got: t.got, of: t.of, ready: t.ready, label: t.label, words: el.status.textContent,
         shell: meter.shell, manifest: meter.manifest && meter.manifest.got,
         files: meter.files.map(function (f) { return { id: f.id, bytes: f.bytes, got: f.got, done: f.done }; }),
-        stageReady: stageReady, facing: facing, ball: { on: ball.on, open: ball.open, x: ball.x, y: ball.y }
+        stageReady: stageReady, facing: facing, ball: { on: ball.on, open: ball.open, x: ball.x, y: ball.y },
+        header: ['.logo', '.line'].map(function (s) {
+          var r = el.top.querySelector(s).getBoundingClientRect();
+          return [r.left, r.top, r.width, r.height].map(function (v) { return Math.round(v * 100) / 100; });
+        })
       };
     }
   };

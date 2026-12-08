@@ -58,12 +58,20 @@ html.is-page .stage {
   color: var(--ink);
 }
 
-html.on-room .top .logo g {
+html.on-room .top .logo g,
+.top.is-twin .logo g {
   fill: #fff;
 }
 
-html.on-room .top .door {
+html.on-room .top .door,
+.top.is-twin .door {
   color: var(--paper);
+}
+
+/* The exit's paper twin of the header (sightline.js leave): seen, never pressed. */
+.top.is-twin,
+.top.is-twin * {
+  pointer-events: none;
 }
 
 /* The door line in its own face, cut to its letters (index.html), then the site's. */
