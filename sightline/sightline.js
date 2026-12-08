@@ -426,6 +426,9 @@
 
   // Moves run back to back on the clock: what one overruns by starts the next.
   function walk(dt) {
+    // every byte is here and the stage is starting (its set up and first draw hold the main thread):
+    // he stops where he is until it is up, so the hold never lands mid step
+    if (!kern.hurry && view.ready && !stageReady) return drawKern();
     if (!kern.hurry && meter.startedAt >= 0 && loaded()) hurry();
     var spare = dt;
     while (kern.move && phase === 'load') {
