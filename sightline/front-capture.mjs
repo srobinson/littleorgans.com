@@ -8,8 +8,8 @@
 //     alone; a number sets the download rate at Fast 4G's latency. Writes frames/ (the page's own
 //     screencast, each frame stamped), net.json (every byte arrival the browser saw) and page.json
 //     (the loader's state every 50 ms; the page's paint and resource timing and the frame each
-//     phase of the page and the stage began, marks, at the end), until the stage has played for a
-//     few seconds.
+//     phase of the page and the stage, and of the hand over's lights, began, marks, at the end),
+//     until the stage has played for a few seconds.
 //
 //   node sightline/front-capture.mjs steps <url> <out-dir> <plan.json> [width height]
 //     The page opened with ?capture so its clock waits; each plan step can wait real time, wait
@@ -119,8 +119,9 @@ async function loader(url, out, network = 'fast4g') {
       (function watch() {
         var page = window.sightline && window.sightline.state().phase, stage = null;
         try { stage = window.SightlineStage.state().phase; } catch (e) {}
-        var key = page + ':' + stage, last = window.__marks[window.__marks.length - 1];
-        if (!last || last.key !== key) window.__marks.push({ key: key, page: page, stage: stage, t: performance.now() });
+        var l = document.getElementById('lights'), o = l ? +(l.style.opacity || 0) : 0, lights = o === 0 ? 'up' : o === 1 ? 'down' : 'dimming';
+        var key = page + ':' + stage + ':' + lights, last = window.__marks[window.__marks.length - 1];
+        if (!last || last.key !== key) window.__marks.push({ key: key, page: page, stage: stage, lights: lights, t: performance.now() });
         requestAnimationFrame(watch);
       })();` });
     await sleep(300);

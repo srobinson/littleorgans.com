@@ -7,9 +7,9 @@
 // end he stops, pauses, turns to face us, then walks back. The line fills as the hall's bytes
 // arrive, with one line of words: what is loading, how many bytes of how many, the percent and the
 // time left at the measured speed. Once everything is here, the next time he walks through the
-// centre he stops there, turns to us a moment, then strikes the flat Kern of the opening shot,
-// which grows into place as the stage (hall.js, window.SightlineStage) reveals the hall round him
-// and plays its turntable. The first scroll
+// centre he stops there and the hand over plays (OUT): the lights go down and come back up on the
+// opening shot's full size Kern, and the stage (hall.js, window.SightlineStage) reveals the hall
+// round him and plays its turntable. The first scroll
 // or a click sends the hall back and away until it is gone; only then does the page come in.
 // "Skip intro" (bottom centre, from first paint) goes to the page at any moment: during the load at
 // once, the hall's fetches aborted; during the turntable by the same exit, twice as fast. A calm
@@ -46,10 +46,16 @@
     endFace: 700,      // he faces us at an end, then turns and walks back
     // at 100 percent he drops what he is doing and goes back to the centre quickly
     fast: 4,           // drawings a fast step moves on at each DRAWING: three drawings, 250 ms a step
-    hold: 500          // at the centre he strikes the opening shot Kern's pose (facing right), holds it, then it grows into the opening
+    hold: 500          // ?reveal=grow: at the centre he strikes the opening shot Kern's pose (facing right), holds it, then it grows into the opening
   };
-  var HANDOVER = { grow: 300, fade: 0.3 };      // ms the struck pose grows to the opening shot's place and size; the fraction of it the line takes to go
-  var ROOM_AT = 800;    // ?reveal=old: ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
+  var HANDOVER = { grow: 300, fade: 0.3 };      // ?reveal=grow: ms the struck pose grows to the opening shot's place and size; the fraction of it the line takes to go
+  // The hand over at the centre. white (by default, ?out=white): the lights go down, and come back
+  // up on the paper with the opening shot's Kern full size, held, then the reveal out of the paper.
+  // bay (?out=bay): the lights go down, and come up on his glowing bay, the reveal out of the dark.
+  // grow (?reveal=grow, round 5): he strikes the opening shot's pose at his size, holds it, and it
+  // grows into place as the reveal plays.
+  var OUT = /[?&]reveal=grow\b/.test(search) ? 'grow' : /[?&]out=bay\b/.test(search) ? 'bay' : 'white';
+  var LIGHTS = { down: 150, dark: 100, hold: 450 };   // ms: the lights going down, the black, the opening shot held (white)
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
@@ -66,7 +72,8 @@
   var el = {
     stage: document.getElementById('stage'), loader: document.getElementById('loader'), kern: document.getElementById('kern'),
     fill: document.getElementById('fill'), status: document.getElementById('status'), titles: document.getElementById('titles'),
-    top: document.getElementById('top'), page: document.getElementById('page'), skip: document.getElementById('skip')
+    top: document.getElementById('top'), page: document.getElementById('page'), skip: document.getElementById('skip'),
+    lights: document.getElementById('lights')
   };
 
   // ── The clock ───────────────────────────────────────────────────────────
@@ -386,10 +393,13 @@
   // Once every byte is here and counted, with the opening shot drawn.
   function loaded() { return view.ready && view.fill === 1 && stageReady; }
 
-  // Hurrying, at a whole step: on to the centre, or there, the opening shot's pose, held, then the opening.
-  var STRIKE = function () { return [{ kind: 'strike', ms: WALK.hold }, { kind: 'reveal' }]; };
+  // Hurrying, at a whole step: on to the centre, or there, the hand over. With ?reveal=grow he first
+  // turns (`turn`) to strike the opening shot's pose, facing right, and holds it.
+  function arrive(turn) {
+    return OUT === 'grow' ? turn.concat([{ kind: 'strike', ms: WALK.hold }, { kind: 'reveal' }]) : [{ kind: 'reveal' }];
+  }
   function home() {
-    if (kern.where === 0) return (kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]).concat(STRIKE());
+    if (kern.where === 0) return arrive(kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]);
     var dir = -Math.sign(kern.where);
     return (kern.facing === dir ? [] : [{ kind: 'reverse', dir: dir }]).concat([FAST()]);
   }
@@ -404,7 +414,7 @@
       var k = Math.min(kern.pose, kern.frames - 1), at = m.from + kern.facing * kern.advance[k] / kern.step, dir = -Math.sign(at);
       if (dir === 0 && k === 0) {           // not yet off the centre: the profile from here
         kern.where = m.from;
-        next = (kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]).concat(STRIKE());
+        next = arrive(kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]);
       } else if (dir === kern.facing) {
         m.fast = true;
         m.k0 = k;
@@ -415,7 +425,7 @@
         next = [{ kind: 'reverse', dir: dir }, { kind: 'step', from: m.from - dir, fast: true, k0: kern.frames - k, fastAt: 0 }];
       }
     } else if (kern.where === 0) {
-      next = [{ kind: 'toSide', dir: 1, quick: true }].concat(STRIKE());
+      next = arrive([{ kind: 'toSide', dir: 1, quick: true }]);
     } else {
       var to = -Math.sign(kern.where);
       if (kern.pose > kern.stand) next = [{ kind: 'toSide', dir: to, quick: true }, FAST()];          // turned to us, or turning
@@ -446,13 +456,17 @@
     if (phase === 'load') drawKern();
   }
 
-  // ── The strike and the handover ─────────────────────────────────────────
-  // At the centre he strikes the opening shot's pose: the stage's own canvas, its flat first frame,
-  // shown in the same frame as the walking drawing goes, scaled to his walking height with the floor
-  // between the 3D Kern's feet on his line. It holds, then grows to its own size and place; at full
-  // size it is the opening shot itself. The stage's reveal plays as it grows (with ?reveal=old, once
-  // it has grown), and the header swaps as the room reaches it.
-  var hand = { at: -1, struck: false, from: null, to: null, s0: 1, played: -1 };
+  // ── The hand over ───────────────────────────────────────────────────────
+  // white and bay: the lights go down to Lilo black over him, his line and the words (the header
+  // and the skip link swap to off white at once), a beat of black, then the lights come up on the
+  // stage's canvas: on the paper with the opening shot's Kern full size (the header back to ink at
+  // once), held, then the reveal out of the paper (white); or on the reveal coming up out of the
+  // dark, his glowing bay first (bay, the stage's own lead of black under the lights).
+  // grow: at the centre he strikes the opening shot's pose: the stage's own canvas, its flat first
+  // frame, shown in the same frame as the walking drawing goes, scaled to his walking height with
+  // the floor between the 3D Kern's feet on his line. It holds, then grows to its own size and
+  // place as the reveal plays. In all three the header swaps to off white once the room is behind it.
+  var hand = { at: -1, struck: false, from: null, to: null, s0: 1, played: -1, dark: false, up: false, lit: false };
 
   function strike() {
     kern.facing = 1;
@@ -481,36 +495,63 @@
   function begin(now) {
     phase = 'handover';
     hand.at = now;
-    if (Stage.reveal !== 'old') play(now);
+    if (OUT === 'grow') play(now);
+    else root.classList.add('on-room');     // the lights start down: the header to off white, at once
   }
 
-  function play(now) {
+  function play(now, opts) {
     hand.played = now;
-    Stage.play();
+    Stage.play(opts);
   }
 
-  // the header swaps to off white, at once, when the room is behind it: as the reveal's opening
-  // reaches the logo, the door line and the skip link (Stage.openAt), or with ?reveal=old ROOM_AT after play()
-  function onRoom(now) {
-    if (hand.played < 0 || root.classList.contains('on-room')) return;
-    var room = Stage.openAt ? [el.top.querySelector('.logo'), el.top.querySelector('.door'), el.skip].every(function (node) {
-      var r = node.getBoundingClientRect(), open = Stage.openAt(r.left + r.width / 2, r.top + r.height / 2);
-      return open === null ? now - hand.played >= ROOM_AT : open >= 0.5;
-    }) : now - hand.played >= ROOM_AT;
-    if (room) root.classList.add('on-room');
+  // the room is behind the header (Stage.openAt past half at the logo, the door line and the skip
+  // link): the header is off white from here, and the titles may come
+  function roomUp() {
+    if (hand.played < 0 || hand.lit) return;
+    hand.lit = [el.top.querySelector('.logo'), el.top.querySelector('.door'), el.skip].every(function (node) {
+      var r = node.getBoundingClientRect();
+      return Stage.openAt(r.left + r.width / 2, r.top + r.height / 2) >= 0.5;
+    });
+    if (hand.lit) root.classList.add('on-room');
+  }
+
+  function toShow() {
+    phase = 'show';
+    root.classList.add('is-show');
   }
 
   function handover(now) {
-    var t = clamp((now - hand.at) / HANDOVER.grow, 0, 1);
-    grow(t);
-    var rest = 1 - smooth(t / HANDOVER.fade);
-    el.fill.parentNode.style.opacity = rest.toFixed(3);
-    el.status.style.opacity = rest.toFixed(3);
-    if (t >= 1) {
+    var t = now - hand.at;
+    if (OUT === 'grow') {
+      var g = clamp(t / HANDOVER.grow, 0, 1);
+      grow(g);
+      var rest = 1 - smooth(g / HANDOVER.fade);
+      el.fill.parentNode.style.opacity = rest.toFixed(3);
+      el.status.style.opacity = rest.toFixed(3);
+      if (g >= 1) {
+        el.loader.hidden = true;
+        toShow();
+      }
+      return;
+    }
+    el.lights.style.opacity = hand.up ? '0' : smooth(t / LIGHTS.down).toFixed(3);
+    if (!hand.dark && t >= LIGHTS.down) {
+      // black: the loader goes under it, the stage's canvas takes its place
+      hand.dark = true;
       el.loader.hidden = true;
-      phase = 'show';
-      root.classList.add('is-show');
-      if (hand.played < 0) play(now);
+      el.stage.style.opacity = '1';
+      if (OUT === 'bay') play(now, { from: 'ink', lead: LIGHTS.dark });
+    }
+    if (!hand.up && t >= LIGHTS.down + LIGHTS.dark) {
+      // the lights come up, in one frame
+      hand.up = true;
+      el.lights.style.opacity = '0';
+      if (OUT === 'bay') return toShow();
+      root.classList.remove('on-room');      // on the paper: the header back to ink, at once
+    }
+    if (OUT === 'white' && t >= LIGHTS.down + LIGHTS.dark + LIGHTS.hold) {
+      play(now, { from: 'paper' });
+      toShow();
     }
   }
 
@@ -533,7 +574,7 @@
 
   function fadeTitles(dt) {
     Object.keys(titles).forEach(function (id) {
-      var t = titles[id], want = phase === 'show' && root.classList.contains('on-room') && id === facing ? 1 : 0;
+      var t = titles[id], want = phase === 'show' && hand.lit && root.classList.contains('on-room') && id === facing ? 1 : 0;
       t.v = clamp(t.v + (want ? 1 : -1.6) * dt / TITLE_FADE, 0, 1);
       var e = smooth(t.v);
       t.node.style.opacity = e.toFixed(3);
@@ -594,6 +635,7 @@
     out.page = EXIT.page;
     root.classList.remove('is-show', 'on-room');
     el.stage.style.opacity = '0';
+    el.lights.style.opacity = '0';
     el.loader.hidden = true;
     el.skip.style.visibility = 'hidden';
     if (meter.startedAt < 0) load();            // before the beat: the manifest for the page's own files
@@ -626,7 +668,7 @@
     var now = clock.t;
     if (phase === 'load') loading(dt);
     if (phase === 'handover') handover(now);
-    if (phase === 'handover' || phase === 'show') onRoom(now);
+    if (phase === 'handover' || phase === 'show') roomUp();
     if (phase === 'exit') away(now);
     if (phase === 'skip') skipping(now);
     fadeTitles(dt);

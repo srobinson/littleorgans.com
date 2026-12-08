@@ -361,11 +361,12 @@
 
   // ── Fullscreen passes: bloom and the composite ───────────────────────────
   // The reveal's opening: the room develops out of the paper like an overexposed picture coming
-  // down to its own light, its brightest first (his glowing bay, nearly paper already), its darkest
+  // down to its own light (out of the dark, view.from 'ink': like a light coming up), its brightest first (his glowing bay, nearly paper already), its darkest
   // last, and a little sooner near his middle (uOrigin). openAt in JS is the same at the darkest,
   // for the header's swap. His rim light: where his surface turns from the lens (tFlat green) and a
   // line just inside his outline, uRimPx wide.
-  var OPEN = { rate: 1.9, dark: 0.6, near: 0.35, soft: 0.7, develop: 5.3, header: 0.3 };   // develop: stops over its own light a pixel starts; header: the room's brightness behind the header
+  var OPEN = { rate: 1.9, dark: 0.6, near: 0.35, soft: 0.7, header: 0.3,   // header: the room's brightness behind the header
+    develop: { paper: 5.3, ink: -6 } };   // stops over (under) its own light a pixel starts, out of paper (ink)
   var OPEN_GLSL = 'float opened(vec2 uv, float lum){ float d = length((uv - uOrigin) * vec2(uAspect, 1.0)); return smoothstep(0.0, ' + OPEN.soft.toFixed(3) + ', uOpen * ' + OPEN.rate.toFixed(3) + ' - (1.0 - lum) * ' + OPEN.dark.toFixed(3) + ' - d * ' + OPEN.near.toFixed(3) + '); }';
   var RIM_GLSL = [
     'uniform sampler2D tFlat; uniform vec2 uRimPx;',
@@ -522,17 +523,18 @@
         tLit: { value: null }, tBloom: { value: null }, tBloom2: { value: null }, tFlat: { value: null }, uRimPx: fs.rimPx,
         uReveal: { value: 0 }, uExposure: { value: LIGHT.exposure }, uBloom: { value: LIGHT.bloom }, uTime: { value: 0 }, uFall: { value: 0 },
         uPaper: { value: new T.Vector3(241 / 255, 241 / 255, 238 / 255) }, uInk: { value: new T.Vector3(22 / 255, 20 / 255, 15 / 255) },
-        // the reveal (not ?reveal=old): uSolid 1; Kern's ink uFlat; his rim uRim (colour and strength);
+        // the reveal: uSolid 1; Kern's ink uFlat; his rim uRim (colour and strength);
         // the room up out of the paper within uOpen of uOrigin (his middle on screen), uAspect wide
         uSolid: { value: 0 }, uFlat: { value: 1 }, uRim: { value: new T.Vector3() }, uOpen: { value: 0 },
-        uOrigin: { value: new T.Vector2(0.5, 0.5) }, uAspect: { value: 1 }, uGlow: { value: new T.Vector3(1, 1, 1) }
+        uOrigin: { value: new T.Vector2(0.5, 0.5) }, uAspect: { value: 1 }, uGlow: { value: new T.Vector3(1, 1, 1) },
+        uBase: { value: new T.Vector3() }, uDevelop: { value: 0 }   // what the room comes up out of, and how
       },
       vertexShader: QUAD_VS,
       fragmentShader: [
         'uniform sampler2D tLit; uniform sampler2D tBloom; uniform sampler2D tBloom2;',
         RIM_GLSL,
         'uniform float uReveal; uniform float uExposure; uniform float uBloom; uniform float uTime; uniform float uFall; uniform vec3 uPaper; uniform vec3 uInk;',
-        'uniform float uSolid; uniform float uFlat; uniform vec3 uRim; uniform float uOpen; uniform vec2 uOrigin; uniform float uAspect; uniform vec3 uGlow;',
+        'uniform float uSolid; uniform float uFlat; uniform vec3 uRim; uniform float uOpen; uniform vec2 uOrigin; uniform float uAspect; uniform vec3 uGlow; uniform vec3 uBase; uniform float uDevelop;',
         'varying vec2 vUv;',
         OPEN_GLSL,
         'vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }',
@@ -548,22 +550,17 @@
         '  if (uReveal < 1.0 && uSolid > 0.5) {',
         // the room up out of the paper round him; he goes from ink to lit, his rim light over both
         '    float o = opened(vUv, dot(col, vec3(0.299, 0.587, 0.114)));',
-        // overexposed it is paper's own white; as it comes down to its light it passes through his
-        // glow (uGlow), so the room fills with his light before its own colours come in
-        '    vec3 dev = srgb(aces(lit * exp2((1.0 - o) * ' + OPEN.develop.toFixed(2) + ')));',
+        // overexposed it is paper's own white (underexposed, the dark); on its way to its own light
+        // it passes through his glow (uGlow), so the room fills with his light before its colours
+        '    vec3 dev = srgb(aces(lit * exp2((1.0 - o) * uDevelop)));',
         '    float dl = dot(dev, vec3(0.299, 0.587, 0.114));',
         '    dev = mix(mix(uPaper, uGlow, smoothstep(0.98, 0.6, dl)) * dl / 0.94, dev, smoothstep(0.4, 1.0, o));',
-        '    vec3 room = mix(uPaper, dev + g * 0.022, smoothstep(0.0, 0.25, o));',
+        '    vec3 room = mix(uBase, dev + g * 0.022, smoothstep(0.0, 0.25, o));',
         '    vec3 him = mix(col, uInk, uFlat) + uRim * rimOf(vUv);',
         '    col = mix(room, him, texture2D(tFlat, vUv).r);',
         '  } else if (uReveal < 1.0) {',
-        '    float m = texture2D(tFlat, vUv).r;',
-        '    vec3 paper = mix(uPaper, uInk, m);',
-        // the room closes in from the edges; the lit cloth behind him, nearly paper already, comes last
-        '    float lum = dot(col, vec3(0.299, 0.587, 0.114));',
-        '    float d = length(q * vec2(1.25, 1.0)) / 0.8;',
-        '    float front = uReveal * 1.7 - 0.25 - (1.0 - d) * 0.9 - lum * 0.35;',
-        '    col = mix(paper, col, smoothstep(0.0, 0.3, front));',
+        // the opening shot: Kern flat in ink on the paper
+        '    col = mix(uPaper, uInk, texture2D(tFlat, vUv).r);',
         '  }',
         '  if (uFall > 0.0) {',
         '    float d = length(q * vec2(1.25, 1.0)) / 0.8;',
@@ -815,7 +812,7 @@
   }
 
   // view: { x, y, z, fov, horizon, reveal, t, angle, hue: [from, to, mix], moves: [face 0, face 1], fall }
-  // and for the reveal (turntable.js solidify): yaw, flat, rim, open, flash, burst
+  // and for the reveal (turntable.js solidify): from, yaw, flat, rim, open, flash, burst
   var reveal = { solid: false, burst: false, origin: new T.Vector2(0.5, 0.5), open: 0, centre: new T.Vector3(), half: new T.Vector3(), box: new T.Box3() };
   function render(view) {
     stage.group.rotation.y = view.angle;
@@ -895,8 +892,8 @@
   }
 
   // The reveal's parts for this frame: Kern's middle on screen (where the room opens from), his
-  // ink and rim, the light's overshoot, the burst off his body. Without them (?reveal=old, or
-  // after the reveal) every part is at rest.
+  // ink and rim, the light's overshoot, the burst off his body. Without them (the opening shot,
+  // or after the reveal) every part is at rest.
   var RIM = { glow: 3.2, bloom: 6, px: 2.5 };    // his rim light's strength in the composite and in the bloom; its line's width, CSS px
   var rimTint = new T.Color();
   function solid(view) {
@@ -913,6 +910,8 @@
       reveal.box.getSize(reveal.half).multiplyScalar(0.5);
     }
     if (on) {
+      f.uBase.value.copy(view.from === 'ink' ? f.uInk.value : f.uPaper.value);
+      f.uDevelop.value = OPEN.develop[view.from === 'ink' ? 'ink' : 'paper'];
       var p = project(reveal.centre.x, reveal.centre.y, reveal.centre.z);
       reveal.origin.set(p.x / size.w, 1 - p.y / size.h);
       reveal.open = view.open;

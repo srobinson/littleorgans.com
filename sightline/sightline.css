@@ -110,12 +110,24 @@ html.is-page .skip {
 html.is-calm .loader,
 html.is-calm .skip,
 html.is-calm .stage,
+html.is-calm .lights,
 html.is-calm .titles {
   display: none;
 }
 
 html.is-calm .page {
   opacity: 1;
+}
+
+/* ---------- The lights: at the hand over they go down to Lilo black over the loader, under the
+   header and the skip link (sightline.js) ---------- */
+.lights {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* ---------- The loader ---------- */
