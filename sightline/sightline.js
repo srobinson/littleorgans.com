@@ -53,8 +53,8 @@
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
   // skip: the fraction of the exit over which the skip link fades
-  var SKIP = { fast: 0.5, fade: 250, wait: 1500 };   // the turntable's exit runs this much of its time; during the load: ms the loader
-  // takes to go, and the most the page waits for its faces before it comes in anyway
+  var SKIP = { fast: 0.5, wait: 1500 };   // the turntable's exit runs this much of its time; during the load: the most the page
+  // waits for its faces before it comes in anyway
 
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
@@ -562,8 +562,9 @@
   }
 
   // ── Skip intro ──────────────────────────────────────────────────────────
-  // During the load: the loader goes, the hall's fetches stop, the page comes in once its faces are
-  // here (SKIP.wait at the most). During the turntable: the exit, faster.
+  // During the load: the loader goes in one frame (a cut: nothing of Kern passes through grey), the
+  // hall's fetches stop, the page comes in once its faces are here (SKIP.wait at the most). During
+  // the turntable: the exit, faster.
   function skip() {
     if (phase === 'show') return leave(true);
     if (phase !== 'load' && phase !== 'handover') return;
@@ -575,14 +576,14 @@
     out.page = EXIT.page;
     root.classList.remove('is-show', 'on-room');
     el.stage.style.opacity = '0';
+    el.loader.hidden = true;
+    el.skip.style.visibility = 'hidden';
     if (meter.startedAt < 0) load();            // before the beat: the manifest for the page's own files
     else if (meter.files.length) pageAssets();  // else the manifest's own handler sends for them
   }
 
   function skipping(now) {
-    var t = clamp((now - out.at) / SKIP.fade, 0, 1);
-    el.loader.style.opacity = el.skip.style.opacity = (1 - t).toFixed(3);
-    if (out.gone < 0 && t >= 1 && (pageReady() || now - out.at >= SKIP.wait)) out.gone = now;
+    if (out.gone < 0 && (pageReady() || now - out.at >= SKIP.wait)) out.gone = now;
     if (out.gone >= 0) pageIn(now);
   }
 
