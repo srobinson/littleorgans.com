@@ -5,8 +5,8 @@
 #                 his upper body as the rig draws it, leaning into a walk cycle of FRAMES drawings a
 #                 step (walk_poses: thigh and shin, planted feet, a bob and a nod), standing side on,
 #                 and the turn to face us at TURN degrees: the standing rig given its width (WIDE)
-#                 and turned, each block's outline seen from that angle; and the strike, the
-#                 opening shot's pose in the same blocks (STRIKE_PX), which grows into the 3D Kern.
+#                 and turned, each block's outline seen from that angle. (At the centre he strikes
+#                 the opening shot's pose: the stage's own canvas, sightline.js strike, not a drawing.)
 #   faces         the door line's letters of the site's SemiBold and the loader's words' of its Medium,
 #                 added as FontFaces from bytes by an inline script before the body is parsed, so
 #                 they are ready at first paint (a data URL @font-face still loads a frame late)
@@ -219,46 +219,6 @@ def walk_poses():
     return [walk_figure(u) for u in us], [k / FRAMES * STEP for k in range(FRAMES)]
 
 
-# The strike: the opening shot's Kern (the 3D Kern seen flat through turntable.js FIRST: the
-# reaching arm and its claw, the other hand at his hip, the coat's tail) laid in the loader's blocks.
-# Corners are pixels of that first frame at 1440 x 900 (lib/stage-test.html?hold, kernRect
-# 497, 35, 389 x 790), so grown onto kernRect() the drawing sits on the 3D Kern's own silhouette.
-STRIKE_PX = {
-    "head": [(628, 38), (733, 43), (733, 105), (692, 105), (684, 126), (660, 116), (621, 95), (620, 66)],
-    "neck": [(598, 266), (634, 100), (660, 112), (640, 210), (642, 240)],
-    "coat": [(598, 262), (642, 240), (637, 580), (618, 584), (562, 588), (498, 622), (540, 505), (570, 364)],
-    "reach": [(638, 205), (745, 184), (826, 156), (836, 176), (748, 211), (656, 246)],
-    "palm": [(816, 140), (840, 136), (846, 166), (824, 172)],
-    "finger_top": [(826, 140), (840, 112), (868, 107), (869, 117), (847, 121), (838, 142)],
-    "finger_low": [(838, 152), (862, 134), (884, 135), (884, 145), (867, 145), (849, 165)],
-    "upper_arm": [(592, 272), (604, 284), (546, 378), (534, 374)],
-    "forearm": [(532, 374), (549, 370), (561, 440), (545, 444)],
-    "hand": [(522, 432), (552, 426), (556, 466), (530, 470)],
-    "leg_back": [(562, 586), (588, 586), (592, 802), (571, 802)],
-    "leg_front": [(593, 586), (616, 586), (616, 802), (596, 802)],
-    "foot_back": [(528, 820), (571, 800), (592, 800), (592, 824), (528, 824)],
-    "foot_front": [(596, 800), (617, 800), (690, 820), (690, 824), (596, 824)],
-}
-STRIKE_EYE = [(700, 60), (720, 60), (720, 69), (700, 69)]      # his lowered lid, as the walking drawings have it
-STRIKE_HIP = 595            # the pixel column between his legs: the walk's hip
-STRIKE_FOOT = 824           # the line
-
-
-def strike_shape_px():
-    from shapely.geometry import Polygon
-    from shapely.ops import unary_union
-    return unary_union([Polygon(p) for p in STRIKE_PX.values()]).difference(Polygon(STRIKE_EYE))
-
-
-def strike_figure(tall):
-    """The strike in cells: as tall as `tall` (his standing drawing), the hip on HIP, the feet on the line."""
-    from shapely.affinity import affine_transform
-    shape = strike_shape_px()
-    k = tall / (STRIKE_FOOT - shape.bounds[1])
-    # x: (px - STRIKE_HIP) * k + HIP; z: (STRIKE_FOOT - py) * k
-    return affine_transform(shape, [k, 0, 0, -k, HIP - STRIKE_HIP * k, STRIKE_FOOT * k])
-
-
 def stand_figure():
     """Standing side on, as the walk leaves him: the back foot where the last step planted it, the
     front one down beside it, the legs straight."""
@@ -347,8 +307,7 @@ def faces(*fonts):
 def main():
     walk, travel = walk_poses()
     rig = upper_body(legs=True)     # the turn takes his width from the standing rig's blocks
-    standing = rigs.geometry(stand_figure())
-    shapes = [rigs.geometry(f) for f in walk] + [standing] + [turned_pose(rig, yaw) for yaw in TURN] + [strike_figure(standing.bounds[3])]
+    shapes = [rigs.geometry(f) for f in walk + [stand_figure()]] + [turned_pose(rig, yaw) for yaw in TURN]
     x0 = min(s.bounds[0] for s in shapes)
     x1 = max(s.bounds[2] for s in shapes)
     top = max(s.bounds[3] for s in shapes)
@@ -366,11 +325,10 @@ def main():
     hip = round((HIP - x0) * SCALE, 1)
     w, h = math.ceil((x1 - x0) * SCALE), math.ceil(top * SCALE)
     stand, turn = FRAMES, list(range(FRAMES + 1, FRAMES + 1 + len(TURN)))
-    strike = turn[-1] + 1
     first = turn[-1]     # at first paint he faces us
     paths = "".join(f'<path d="{d(s)}"{"" if i == first else " hidden"}/>' for i, s in enumerate(shapes))
     svg = (f'<svg id="kern" class="kern" viewBox="0 0 {w} {h}" data-hip="{hip}" data-step="{step}" '
-           f'data-advance="{",".join(f"{a:g}" for a in advance)}" data-stand="{stand}" data-strike="{strike}" '
+           f'data-advance="{",".join(f"{a:g}" for a in advance)}" data-stand="{stand}" '
            f'data-turn="{",".join(map(str, turn))}" data-first="{first}" style="--hip:{hip:g};--tall:{h}" aria-hidden="true">{paths}</svg>')
     labels = " ".join(a["label"] for a in json.loads((SITE / "lib" / "manifest.json").read_text())["assets"])
     site_css = re.sub(r"@font-face\s*\{[^}]*\}\s*", "", (ROOT / "assets" / "site.css").read_text())

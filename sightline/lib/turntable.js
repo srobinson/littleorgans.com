@@ -211,7 +211,7 @@
 
     kernRect: function () {
       var r = H.rectOf(FIRST, KERN_PLANE);
-      return { x: r.x, y: r.y, left: r.x, top: r.y, width: r.width, height: r.height, right: r.x + r.width, bottom: r.y + r.height };
+      return { x: r.x, y: r.y, left: r.x, top: r.y, width: r.width, height: r.height, right: r.x + r.width, bottom: r.y + r.height, footX: r.foot.x, footY: r.foot.y };
     },
 
     play: function () {

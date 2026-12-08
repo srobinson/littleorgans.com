@@ -734,8 +734,11 @@
         add();
       });
     }
+    // and the point on the floor between his feet (his seat's origin), where the loader stands him
+    v.set(0, 0, 0).applyMatrix4(face.seat.matrixWorld).project(camera);
+    var foot = { x: (v.x + 1) / 2 * size.w, y: (1 - v.y) / 2 * size.h };
     if (drawn) aim(drawn);
-    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0, foot: foot };
   }
 
   window.SightlineHall = {

@@ -25,7 +25,7 @@
   var search = window.location.search;
   var MANIFEST = 'lib/manifest.json';
 
-  var TITLES = { kern: ['Kern', 'Operations'], quoin: ['Quoin', 'Marketing'], heft: ['Heft', 'Builder'], ply: ['Ply', 'PR'] };
+  var TITLES = { kern: ['Kern', 'Marketing'], quoin: ['Quoin', 'Operations'], heft: ['Heft', 'Builder'], ply: ['Ply', 'PR'] };
 
   var LOADER = {
     lead: 0.2,       // s: the next file is asked for this long before the current one ends, so the line never idles
@@ -47,8 +47,7 @@
     fast: 4,           // drawings a fast step moves on at each DRAWING: three drawings, 250 ms a step
     hold: 500          // at the centre he strikes the opening shot Kern's pose (facing right), holds it, then it grows into the opening
   };
-  var HANDOVER = { grow: 1300, fade: 0.3 };     // ms he grows onto the 3D Kern's flat first frame; the fraction of it the line takes to go.
-  // At the end the stage replaces him in one frame: the two silhouettes match, so a cut shows no grey
+  var HANDOVER = { grow: 1300, fade: 0.3 };     // ms the struck pose grows to the opening shot's place and size; the fraction of it the line takes to go
   var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
@@ -302,7 +301,7 @@
     var turn = el.kern.getAttribute('data-turn').split(',').map(Number);
     return {
       poses: poses, advance: advance, frames: advance.length,
-      stand: +el.kern.getAttribute('data-stand'), turn: turn, front: turn[turn.length - 1], strike: +el.kern.getAttribute('data-strike'),
+      stand: +el.kern.getAttribute('data-stand'), turn: turn, front: turn[turn.length - 1],
       hip: +el.kern.getAttribute('data-hip'), step: +el.kern.getAttribute('data-step'), h: el.kern.viewBox.baseVal.height,
       steps: parseFloat(getComputedStyle(root).getPropertyValue('--steps')) || 3,
       pose: +el.kern.getAttribute('data-first'), facing: 1, where: 0, x: 0, scale: 1,
@@ -332,7 +331,7 @@
   var MOVES = {
     face: function (m) { show(kern.front); return m.ms; },
     stand: function (m) { show(kern.stand); return m.ms; },
-    strike: function (m) { kern.facing = 1; show(kern.strike); return m.ms; },
+    strike: function (m) { if (!hand.struck) strike(); return m.ms; },
     toFront: function (m, t) { show(kern.turn[Math.min(kern.turn.length - 1, Math.floor(t / WALK.turn))]); return WALK.turn * kern.turn.length; },
     toSide: function (m, t) {
       var per = m.quick ? DRAWING : WALK.turn;
@@ -447,38 +446,49 @@
     if (phase === 'load') drawKern();
   }
 
-  // ── The handover: his strike grows onto the 3D Kern's flat first frame, which takes over ──
-  var hand = { at: -1, from: null, to: null };
+  // ── The strike and the handover ─────────────────────────────────────────
+  // At the centre he strikes the opening shot's pose: the stage's own canvas, its flat first frame,
+  // shown in the same frame as the walking drawing goes, scaled to his walking height with the floor
+  // between the 3D Kern's feet on his line. It holds, then grows to its own size and place; at full
+  // size it is the opening shot itself, and the stage plays on from there.
+  var hand = { at: -1, struck: false, from: null, to: null, s0: 1 };
+
+  function strike() {
+    kern.facing = 1;
+    show(kern.stand);
+    drawKern();
+    var box = el.kern.getBoundingClientRect(), ink = kern.poses[kern.stand].getBoundingClientRect();
+    var to = Stage.kernRect();
+    hand.struck = true;
+    hand.from = { x: box.left + kern.hip * kern.scale, y: box.bottom };
+    hand.to = { x: to.footX, y: to.bottom };
+    hand.s0 = ink.height / to.height;
+    el.kern.style.visibility = 'hidden';
+    el.stage.style.transformOrigin = '0 0';
+    grow(0);
+    el.stage.style.opacity = '1';
+  }
+
+  // the canvas at t of the growth: its point between his feet carried from his line to its own place
+  function grow(t) {
+    var e = inOut(t), k = lerp(hand.s0, 1, e);
+    var x = lerp(hand.from.x, hand.to.x, e), y = lerp(hand.from.y, hand.to.y, e);
+    el.stage.style.transform = t >= 1 ? '' : 'translate(' + (x - k * hand.to.x).toFixed(2) + 'px,' + (y - k * hand.to.y).toFixed(2) + 'px) scale(' + k.toFixed(5) + ')';
+  }
 
   function begin(now) {
     phase = 'handover';
     hand.at = now;
-    var ink = kern.poses[kern.strike].getBoundingClientRect();
-    var to = Stage.kernRect(), toLeft = to.left != null ? to.left : to.x, toTop = to.top != null ? to.top : to.y;
-    hand.from = { x: ink.left + ink.width / 2, y: ink.bottom, h: ink.height };
-    hand.to = { x: toLeft + to.width / 2, y: toTop + to.height, h: to.height };
-    // he leaves the walk's box for the window's, at the same place and size
-    var box = el.kern.getBoundingClientRect();
-    hand.offset = { x: box.left - hand.from.x, y: box.bottom - hand.from.y, w: box.width / ink.height, h: box.height / ink.height };
-    el.kern.style.transform = 'none';
-    el.kern.style.position = 'fixed';
-    el.kern.style.left = el.kern.style.bottom = '0px';
-    el.kern.style.transformOrigin = '0 100%';
   }
 
   function handover(now) {
-    var t = (now - hand.at) / HANDOVER.grow, e = inOut(t);
-    var x = lerp(hand.from.x, hand.to.x, e), y = lerp(hand.from.y, hand.to.y, e), h = lerp(hand.from.h, hand.to.h, e);
-    var k = h / hand.from.h;
-    var left = x + hand.offset.x * k, bottom = y + hand.offset.y * k;
-    el.kern.style.height = (hand.offset.h * h).toFixed(2) + 'px';
-    el.kern.style.transform = 'translate(' + left.toFixed(2) + 'px,' + (bottom - window.innerHeight).toFixed(2) + 'px)';
+    var t = clamp((now - hand.at) / HANDOVER.grow, 0, 1);
+    grow(t);
     var rest = 1 - smooth(t / HANDOVER.fade);
     el.fill.parentNode.style.opacity = rest.toFixed(3);
     el.status.style.opacity = rest.toFixed(3);
     if (t >= 1) {
       el.loader.hidden = true;
-      el.stage.style.opacity = '1';
       phase = 'show';
       root.classList.add('is-show');
       hand.played = now;
