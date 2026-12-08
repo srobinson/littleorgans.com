@@ -43,8 +43,9 @@
     turn: 125,         // each of a turn's two drawings (45 and 90 degrees round)
     endPause: 700,     // he stands at an end, still side on, before he turns to us
     endFace: 700,      // he faces us at an end, then turns and walks back
-    centrePause: 450,  // the last pass: he stands at the centre before he turns to us
-    centreFace: 800    // he faces us at the centre, then turns into the opening
+    // at 100 percent he drops what he is doing and goes back to the centre quickly
+    fast: 4,           // drawings a fast step moves on at each DRAWING: three drawings, 250 ms a step
+    hold: 500          // at the centre he holds the opening shot Kern's profile (facing right), then the opening
   };
   var HANDOVER = { grow: 1300, fade: 0.3, swap: 0.82 };     // ms he grows; fractions of it: the line goes, he dissolves into the stage's flat Kern
   var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
@@ -206,7 +207,8 @@
       f.ran = f.given = true;
       f.data = null;
     }
-    var still = kern.move && (kern.move.kind === 'stand' || kern.move.kind === 'face') && kern.move.t < 120;
+    // or at once when every byte is here: he is about to go back to the centre for the opening
+    var still = view.ready || (kern.move && (kern.move.kind === 'stand' || kern.move.kind === 'face') && kern.move.t < 120);
     if (!Stage && still) {
       if (!window.SightlineStage) return fail(new Error('the stage scripts ran without window.SightlineStage'));
       Stage = window.SightlineStage;
@@ -331,30 +333,47 @@
     stand: function (m) { show(kern.stand); return m.ms; },
     toFront: function (m, t) { show(kern.turn[Math.min(kern.turn.length - 1, Math.floor(t / WALK.turn))]); return WALK.turn * kern.turn.length; },
     toSide: function (m, t) {
+      var per = m.quick ? DRAWING : WALK.turn;
       kern.facing = m.dir;
       var back = [kern.stand].concat(kern.turn.slice(0, -1)).reverse();   // 45, side on
-      show(back[Math.min(back.length - 1, Math.floor(t / WALK.turn))]);
-      return WALK.turn * back.length;
+      show(back[Math.min(back.length - 1, Math.floor(t / per))]);
+      return per * back.length;
     },
+    // about turn, side on to side on: 45 degrees round to us his way, then 45 the other way
+    reverse: function (m, t) {
+      if (t >= DRAWING) kern.facing = m.dir;
+      show(kern.turn[0]);
+      return 2 * DRAWING;
+    },
+    // one step from m.from (in steps); fast: from drawing m.k0 on, WALK.fast drawings at a time
     step: function (m, t) {
-      var k = Math.min(kern.frames - 1, Math.floor(t / WALK.step * kern.frames));
+      if (m.from == null) m.from = kern.where;
+      var k, ms;
+      if (m.fast) {
+        k = m.k0 + WALK.fast * Math.floor((t - m.fastAt) / DRAWING);
+        ms = m.fastAt + Math.ceil((kern.frames - m.k0) / WALK.fast) * DRAWING;
+      } else {
+        k = Math.floor(t / WALK.step * kern.frames);
+        ms = WALK.step;
+      }
+      k = Math.min(kern.frames - 1, k);
       show(k);
-      kern.x = (kern.where * kern.step + kern.facing * kern.advance[k]) * kern.scale;
-      return WALK.step;
+      kern.x = (m.from * kern.step + kern.facing * kern.advance[k]) * kern.scale;
+      return ms;
     },
     go: function () { load(); return 0; },
-    reveal: function () { begin(clock.t); return 0; }
+    reveal: function () { show(kern.stand); begin(clock.t); return 0; }
   };
+
+  var FAST = function () { return { kind: 'step', fast: true, k0: 0, fastAt: 0 }; };
 
   // What he does after each move.
   function plan(done) {
     if (done.kind === 'step') {
-      kern.where += kern.facing;
+      kern.where = done.from + kern.facing;
       kern.x = kern.where * kern.step * kern.scale;
       show(kern.stand);
-      if (kern.where === 0 && loaded()) {
-        return [{ kind: 'stand', ms: WALK.centrePause }, { kind: 'toFront' }, { kind: 'face', ms: WALK.centreFace }, { kind: 'toSide', dir: 1 }, { kind: 'reveal' }];
-      }
+      if (kern.hurry) return home();
       if (Math.abs(kern.where) >= kern.steps) {
         return [{ kind: 'stand', ms: WALK.endPause }, { kind: 'toFront' }, { kind: 'face', ms: WALK.endFace }, { kind: 'toSide', dir: -kern.facing }, { kind: 'step' }];
       }
@@ -366,8 +385,48 @@
   // Once every byte is here and counted, with the opening shot drawn.
   function loaded() { return view.ready && view.fill === 1 && stageReady; }
 
+  // Hurrying, at a whole step: on to the centre, or there, the opening shot's profile, held, then the opening.
+  function home() {
+    if (kern.where === 0) return (kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]).concat([{ kind: 'stand', ms: WALK.hold }, { kind: 'reveal' }]);
+    var dir = -Math.sign(kern.where);
+    return (kern.facing === dir ? [] : [{ kind: 'reverse', dir: dir }]).concat([FAST()]);
+  }
+
+  // At 100 percent he drops what he is doing: mid step toward the centre he breaks into the fast
+  // walk; mid step away from it he turns about where he is and walks the part step back fast; at an
+  // end or turning, he turns to the centre (side on, quickly) and goes.
+  function hurry() {
+    kern.hurry = true;
+    var m = kern.move, next;
+    if (m && m.kind === 'step' && m.from != null) {
+      var k = Math.min(kern.pose, kern.frames - 1), at = m.from + kern.facing * kern.advance[k] / kern.step, dir = -Math.sign(at);
+      if (dir === 0 && k === 0) {           // not yet off the centre: the profile from here
+        kern.where = m.from;
+        next = (kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]).concat([{ kind: 'stand', ms: WALK.hold }, { kind: 'reveal' }]);
+      } else if (dir === kern.facing) {
+        m.fast = true;
+        m.k0 = k;
+        m.fastAt = m.t;
+        return;
+      } else {
+        // the step back to where this one began, from the drawing that puts him where he stands
+        next = [{ kind: 'reverse', dir: dir }, { kind: 'step', from: m.from - dir, fast: true, k0: kern.frames - k, fastAt: 0 }];
+      }
+    } else if (kern.where === 0) {
+      next = [{ kind: 'toSide', dir: 1, quick: true }, { kind: 'stand', ms: WALK.hold }, { kind: 'reveal' }];
+    } else {
+      var to = -Math.sign(kern.where);
+      if (kern.pose > kern.stand) next = [{ kind: 'toSide', dir: to, quick: true }, FAST()];          // turned to us, or turning
+      else next = (kern.facing === to ? [] : [{ kind: 'reverse', dir: to }]).concat([FAST()]);      // side on at an end
+    }
+    kern.move = next.shift();
+    kern.move.t = 0;
+    kern.queue = next;
+  }
+
   // Moves run back to back on the clock: what one overruns by starts the next.
   function walk(dt) {
+    if (!kern.hurry && meter.startedAt >= 0 && loaded()) hurry();
     var spare = dt;
     while (kern.move && phase === 'load') {
       var m = kern.move;
