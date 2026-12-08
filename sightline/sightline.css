@@ -3,7 +3,7 @@
    (front-inline.py), so first paint waits on nothing. */
 html {
   scrollbar-width: none;
-  --kern-h: 29svh;   /* the loader's Kern: a third of the opening shot's (sightline.js grows him into it) */
+  --kern-h: 29svh;   /* the loader's Kern */
   --steps: 3;        /* steps from the centre to either end of the line (sightline.js reads it; .walk is wide enough for them) */
 }
 

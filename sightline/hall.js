@@ -44,11 +44,10 @@
 
   var MASK_LAYER = 1;   // the first view's flat picture draws only what is on this layer (Kern on face 0)
 
-  // Motion blur, on unless ?noblur: per object, along each pixel's own motion. A velocity pass draws
-  // every surface's screen motion since the last frame (its world matrix and the lens then and now);
-  // the blur pass smears the lit room along it, the longest motion nearby leading, so a moving edge
-  // trails over the still room behind it and still things stay sharp.
-  var BLUR = !/[?&]noblur\b/.test(window.location.search);
+  // Motion blur: per object, along each pixel's own motion. A velocity pass draws every surface's
+  // screen motion since the last frame (its world matrix and the lens then and now); the blur pass
+  // smears the lit room along it, the longest motion nearby leading, so a moving edge trails over
+  // the still room behind it and still things stay sharp.
   var MB = {
     shutter: 1,      // of a 60 fps frame the shutter is open: a smear is a whole frame's motion (360 degrees), so it reads at speed
     max: 36,         // CSS px a smear is at the most
@@ -367,13 +366,12 @@
 
   // ── Fullscreen passes: bloom and the composite ───────────────────────────
   // The reveal's opening: the room develops out of the paper like an overexposed picture coming
-  // down to its own light (out of the dark, view.from 'ink': like a light coming up), its brightest first (his glowing bay, nearly paper already), its darkest
+  // down to its own light, its brightest first (his glowing bay, nearly paper already), its darkest
   // last, and a little sooner near his middle (uOrigin). openAt in JS is the same at the darkest,
   // for the header's swap. His rim light: where his surface turns from the lens (tFlat green) and a
   // line just inside his outline, uRimPx wide.
   var OPEN = { rate: 1.9, dark: 0.6, near: 0.35, soft: 0.7, header: 0.3,   // header: the room's brightness behind the header
-    develop: { paper: 5.3, ink: -6 } };   // stops over (under) its own light a pixel starts, out of paper (ink)
-  var NIGHT = new T.Vector3(0, 0, 0);     // the dark the room comes up out of: the page's curtain, pure black
+    develop: 5.3 };   // stops over its own light a pixel starts, out of the paper
   var OPEN_GLSL = 'float opened(vec2 uv, float lum){ float d = length((uv - uOrigin) * vec2(uAspect, 1.0)); return smoothstep(0.0, ' + OPEN.soft.toFixed(3) + ', uOpen * ' + OPEN.rate.toFixed(3) + ' - (1.0 - lum) * ' + OPEN.dark.toFixed(3) + ' - d * ' + OPEN.near.toFixed(3) + '); }';
   var RIM_GLSL = [
     'uniform sampler2D tFlat; uniform vec2 uRimPx;',
@@ -604,11 +602,9 @@
     rt.b2 = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
     rt.c1 = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
     rt.c2 = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
-    if (BLUR) {
-      rt.vel = new T.WebGLRenderTarget(1, 1, Object.assign({ depthTexture: new T.DepthTexture(1, 1) }, hf));
-      rt.mb = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
-      rt.flatMb = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
-    }
+    rt.vel = new T.WebGLRenderTarget(1, 1, Object.assign({ depthTexture: new T.DepthTexture(1, 1) }, hf));
+    rt.mb = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
+    rt.flatMb = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
     fs.reflect.value = rt.refl.texture;
     fs.height.value = rt.height.texture;
   }
@@ -867,7 +863,7 @@
     stage.dust.material.uniforms.uPx.value = dustPx;
     renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(rt.main);
-    if (BLUR) stage.dust.visible = stage.burst.visible = false;
+    stage.dust.visible = stage.burst.visible = false;
     renderer.render(scene, camera);
     stage.dust.visible = true;
     stage.burst.visible = reveal.burst;
@@ -886,9 +882,9 @@
       airborne(true);
     }
 
-    // motion blur (off with ?noblur): the lit room smeared along its motion
-    var lit = BLUR ? smear(view.t, view.blur) : rt.main;
-    var flat = BLUR && reveal.solid ? smearFlat() : rt.flat;
+    // motion blur: the lit room smeared along its motion
+    var lit = smear(view.t, view.blur);
+    var flat = reveal.solid ? smearFlat() : rt.flat;
 
     // bloom: two widths
     fs.bright.uniforms.tSrc.value = lit.texture;
@@ -932,11 +928,10 @@
       reveal.box.getSize(reveal.half).multiplyScalar(0.5);
     }
     if (on) {
-      // out of the dark: the page's curtain black (#000), his flat figure the same, so nothing
-      // shows until his bay comes up; out of the paper: his flat figure in ink on it
-      f.uBase.value.copy(view.from === 'ink' ? NIGHT : f.uPaper.value);
-      f.uFigure.value.copy(view.from === 'ink' ? NIGHT : f.uInk.value);
-      f.uDevelop.value = OPEN.develop[view.from === 'ink' ? 'ink' : 'paper'];
+      // out of the paper: his flat figure in ink on it
+      f.uBase.value.copy(f.uPaper.value);
+      f.uFigure.value.copy(f.uInk.value);
+      f.uDevelop.value = OPEN.develop;
       var p = project(reveal.centre.x, reveal.centre.y, reveal.centre.z);
       reveal.origin.set(p.x / size.w, 1 - p.y / size.h);
       reveal.open = view.open;
@@ -956,7 +951,7 @@
       var u = stage.burst.material.uniforms;
       u.uT.value = view.burst;
       u.uLife.value = reveal.life;
-      u.uShutter.value = BLUR ? BURST.shutter * MB.shutter * (view.pace || 1) : 0;   // a frame of the dust's own clock
+      u.uShutter.value = BURST.shutter * MB.shutter * (view.pace || 1);   // a frame of the dust's own clock
       u.uCentre.value.copy(reveal.centre);
       u.uHalf.value.copy(reveal.half).multiply(BURST_FROM);
       u.uView.value.set(size.w * size.pr, size.h * size.pr);
@@ -1013,11 +1008,9 @@
     rt.b2.setSize(Math.round(px / 4), Math.round(py / 4));
     rt.c1.setSize(Math.round(px / 8), Math.round(py / 8));
     rt.c2.setSize(Math.round(px / 8), Math.round(py / 8));
-    if (BLUR) {
-      rt.vel.setSize(Math.round(px / 2), Math.round(py / 2));
-      rt.mb.setSize(px, py);
-      rt.flatMb.setSize(px, py);
-    }
+    rt.vel.setSize(Math.round(px / 2), Math.round(py / 2));
+    rt.mb.setSize(px, py);
+    rt.flatMb.setSize(px, py);
   }
 
   function init(canvas) {
@@ -1033,7 +1026,7 @@
     scene.add(world);
     camera = new T.PerspectiveCamera(42, 1, 0.5, 600);
     makePasses();
-    if (BLUR) motionPasses();
+    motionPasses();
     makeTargets();
     // his flat picture (red) and, for the reveal, a rim where his surface turns from the lens (green)
     fs.mask = new T.ShaderMaterial({

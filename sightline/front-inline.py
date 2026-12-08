@@ -5,8 +5,7 @@
 #                 his upper body as the rig draws it, leaning into a walk cycle of FRAMES drawings a
 #                 step (walk_poses: thigh and shin, planted feet, a bob and a nod), standing side on,
 #                 and the turn to face us at TURN degrees: the standing rig given its width (WIDE)
-#                 and turned, each block's outline seen from that angle. (At the centre he strikes
-#                 the opening shot's pose: the stage's own canvas, sightline.js strike, not a drawing.)
+#                 and turned, each block's outline seen from that angle.
 #   faces         the door line's letters of the site's SemiBold and the loader's words' of its Medium,
 #                 added as FontFaces from bytes by an inline script before the body is parsed, so
 #                 they are ready at first paint (a data URL @font-face still loads a frame late)

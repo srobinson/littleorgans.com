@@ -4,7 +4,7 @@
 // The opening shot is round 1's first view: Kern as one flat shape on the paper. On play() the
 // picture turns into the lit hall round him (the reveal: the flat figure turns solid as the lens
 // swings round him, his rim light cracks on, his bay and the hall come up round him, out of the
-// paper or, with play({ from: 'ink' }), out of the dark, and a burst of dust flies off him; with
+// paper, and a burst of dust flies off him; with
 // play({ lead }) it holds its first frame that long first, the whole pipeline already drawing; with
 // play({ ms }) it plays in that long, its dust paced with it);
 // then the turntable plays by itself: each giant holds
@@ -53,8 +53,7 @@
     rim: [0.14, 0.19, 1],    // his rim light cracks on, then dies back to the room's own by the end
     open: [0.1, 0.95],       // the hall comes up out of the paper round him, evenly: his bay first, the walls last
     flash: [0.15, 0.32, 0.85], // the room's light overshoots as it comes up, then settles
-    burst: 0.5,              // the dust bursts off him as the room's light reaches it, and flies on into the turntable's first beat
-    bay: [0.18, 0.36]        // out of the dark his bay comes up first round his flat figure: by here, this much of the opening
+    burst: 0.5               // the dust bursts off him as the room's light reaches it, and flies on into the turntable's first beat
   };
   var DRIFT = { x: 0.9, y: 0.45, idleX: 0.35, idleY: 0.14, follow: 0.05 };   // metres the lens drifts with the hand, and by itself
   var FALL = { back: 46, up: 7, horizon: 0.16 };                               // the exit: metres the lens draws back and up as the paper closes in
@@ -81,7 +80,7 @@
   var clock = { t: 0, last: 0, manual: /[?&]capture\b/.test(window.location.search) };   // ?capture: the clock waits for tick(ms)
   var state = {
     up: false, phase: 'opening',          // opening → reveal → turntable; fall once exit() is called
-    playAt: -1, from: 'paper', lead: 0,   // the reveal: when play() was called, what it comes out of, ms of dark first,
+    playAt: -1, lead: 0,                  // the reveal: when play() was called, ms of its first frame first,
     ms: REVEAL.ms,                        // and its length
     cycle: 0, cycleAt: 0,                 // the turntable: which turn, and when its hold began;
     turnAt: -1, dir: 1,                   // when the wall began to turn (-1 at rest), and which way;
@@ -260,11 +259,10 @@
   function solidify(view, r, ms) {
     var R = REVEAL;
     view.reveal = r;
-    view.from = state.from;
     view.yaw = R.swing * Math.PI / 180 * 6.75 * r * (1 - r) * (1 - r);   // peaks a third of the way, lands with no speed left
     view.flat = 1 - smooth(span(r, R.flat[0], R.flat[1]));
     view.rim = span(r, R.rim[0], R.rim[1]) * Math.pow(1 - span(r, R.rim[1], R.rim[2]), 1.6);
-    view.open = Math.max(span(r, R.open[0], R.open[1]), state.from === 'ink' ? R.bay[1] * smooth(span(r, 0, R.bay[0])) : 0);
+    view.open = span(r, R.open[0], R.open[1]);
     view.flash = smooth(span(r, R.flash[0], R.flash[1])) * (1 - smooth(span(r, R.flash[1], R.flash[2])));
     // the dust on the reveal's own clock: a shorter reveal plays it faster, so it is done with it
     view.pace = R.ms / state.ms;
@@ -341,14 +339,12 @@
       return { x: r.x, y: r.y, left: r.x, top: r.y, width: r.width, height: r.height, right: r.x + r.width, bottom: r.y + r.height, footX: r.foot.x, footY: r.foot.y };
     },
 
-    // opts.from: 'paper' (the opening shot, by default) or 'ink' (the hall comes up out of the dark,
-    // his bay first); opts.lead: ms its first frame holds before the reveal moves; opts.ms: how long
-    // the reveal takes (REVEAL.ms by default)
+    // the reveal out of the paper: opts.lead: ms its first frame holds before the reveal moves;
+    // opts.ms: how long the reveal takes (REVEAL.ms by default)
     play: function (opts) {
       if (state.phase !== 'opening') return;
       state.phase = 'reveal';
       state.playAt = clock.t;
-      state.from = opts && opts.from === 'ink' ? 'ink' : 'paper';
       state.lead = opts && opts.lead || 0;
       state.ms = opts && opts.ms || REVEAL.ms;
       say(-1, 'kern');
