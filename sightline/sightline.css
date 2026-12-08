@@ -1,9 +1,10 @@
-/* Sightline round 2: the page layer. The loader, the header that never moves, the titles, the
-   gyroscope pointer and the page coming in. Written by tm/frontend (claude-opus-5-5). */
+/* Sightline round 3: the page layer. The loader, the header that never moves, the titles and the
+   page coming in. Written by tm/frontend (claude-opus-5-5). index.html carries it inline
+   (front-inline.py), so first paint waits on nothing. */
 html {
   scrollbar-width: none;
   --kern-h: 29svh;   /* the loader's Kern: a third of the opening shot's (sightline.js grows him into it) */
-  --steps: 3;        /* steps he paces each way (sightline.js reads it) */
+  --steps: 3;        /* steps from the centre to either end of the line (sightline.js reads it) */
 }
 
 /* Until the page has come in, the window holds still: the stage, the loader and the header fill it. */
@@ -21,10 +22,6 @@ html:not(.is-page) {
   opacity: 0;
 }
 
-html.is-show .stage {
-  cursor: none; /* the gyroscope takes its place (.ball) */
-}
-
 html.is-page .stage {
   visibility: hidden;
 }
@@ -35,7 +32,11 @@ html.is-page .stage {
   inset: 0 0 auto;
   z-index: 3;
   pointer-events: none;
-  --on: var(--ink);
+  --room: 0; /* 1 while the lit room is behind it: white logo, paper words; sightline.js eases it back on the exit */
+}
+
+html.on-room .top {
+  --room: 1;
 }
 
 .top .room {
@@ -46,32 +47,16 @@ html.is-page .stage {
 
 .top .logo,
 .top .door {
-  pointer-events: auto; /* the normal pointer over both, never the gyroscope */
+  pointer-events: auto;
 }
 
 /* The logo files' two fills only: Lilo black on the paper, the white logo once the room is behind. */
 .top .logo g {
-  fill: #16140f;
+  fill: color-mix(in srgb, #fff calc(var(--room) * 100%), #16140f);
 }
 
 .top .door {
-  color: var(--ink);
-}
-
-html.on-room .top .logo g,
-.top.is-twin .logo g {
-  fill: #fff;
-}
-
-html.on-room .top .door,
-.top.is-twin .door {
-  color: var(--paper);
-}
-
-/* The exit's paper twin of the header (sightline.js leave): seen, never pressed. */
-.top.is-twin,
-.top.is-twin * {
-  pointer-events: none;
+  color: color-mix(in srgb, var(--paper) calc(var(--room) * 100%), var(--ink));
 }
 
 /* The door line in its own face, cut to its letters (index.html), then the site's. */
@@ -95,12 +80,13 @@ html.on-room .top .door,
   height: var(--kern-h);
 }
 
-/* He stands with his hip where the first step starts; sightline.js walks him from there.
-   The box's units come from front-inline.py: 231 tall, hip at 25.7, a step of 39.6. */
+/* He stands with his hip on the centre of the line, facing us; sightline.js walks him from there
+   and mirrors him about his hip. --hip and --tall are his box's units (front-inline.py). */
 .kern {
   position: absolute;
   bottom: 0;
-  left: calc(50% - var(--steps) * 39.6 * var(--kern-h) / 231 / 2 - 25.7 * var(--kern-h) / 231);
+  left: calc(50% - var(--hip) * var(--kern-h) / var(--tall));
+  transform-origin: calc(var(--hip) * var(--kern-h) / var(--tall)) 100%;
   height: var(--kern-h);
   width: auto;
   overflow: visible;
@@ -126,7 +112,7 @@ html.on-room .top .door,
   min-height: 1.4em;
   margin-block-start: 22px;
   color: color-mix(in srgb, var(--ink) 72%, var(--paper));
-  font: 500 0.9375rem / 1.4 Barlow, sans-serif;
+  font: 500 0.9375rem / 1.4 "Lilo Status", Barlow, sans-serif; /* its letters inline (index.html), so it never reflows */
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.005em;
   white-space: nowrap;
@@ -176,54 +162,17 @@ html.on-room .top .door,
   font: 500 1.125rem / 1.3 Barlow, sans-serif;
 }
 
-/* ---------- The pointer over the 3D: a wire gyroscope, about 76 px (15 to 20 mm) across ---------- */
-.ball {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 4;
-  width: 76px;
-  height: 76px;
-  margin: -38px 0 0 -38px;
-  pointer-events: none;
-  opacity: 0;
-  will-change: transform, opacity;
-}
-
-.ball svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.ball ellipse {
-  fill: none;
-  vector-effect: non-scaling-stroke;
-}
-
-/* A dark hairline under each wire keeps it on the lit cloth as on the shadowed room. */
-.ball .under {
-  stroke: var(--ink);
-  stroke-opacity: 0.32;
-  stroke-width: 3.2px;
-}
-
-.ball .wire {
-  stroke-width: 1.4px;
-}
-
-/* ---------- The page: the thesis and the live home's words, rising as the hall falls away ---------- */
+/* ---------- The page: the thesis and the live home's words, coming in once the hall has gone ---------- */
 .page {
   position: relative;
   z-index: 2;
   min-height: 100vh;
   background: var(--paper);
-  transform: translateY(100vh);
+  opacity: 0;
 }
 
 html.is-page .page {
-  transform: none;
+  opacity: 1;
 }
 
 /* The words begin under the header, on its left edge. */

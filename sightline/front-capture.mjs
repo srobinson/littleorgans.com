@@ -2,11 +2,13 @@
 // Sightline's evidence captures, driven over the Chrome DevTools protocol: a fresh headless Chrome
 // for Testing each run (a cold cache), 1440 x 900 at device scale 1 unless told otherwise.
 //
-//   node sightline/front-capture.mjs loader <url> <out-dir>
-//     A cold load under Chrome's Fast 4G (Network.emulateNetworkConditions with DevTools' preset:
-//     165 ms, 1,012,500 B/s down, 168,750 B/s up). Writes frames/ (the page's own screencast,
-//     each frame stamped), net.json (every byte arrival the browser saw) and page.json (the
-//     loader's state every 50 ms), until the stage has played for a few seconds.
+//   node sightline/front-capture.mjs loader <url> <out-dir> [fast4g | none | <bytes per second>]
+//     A cold load, by default under Chrome's Fast 4G (Network.emulateNetworkConditions with
+//     DevTools' preset: 165 ms, 1,012,500 B/s down, 168,750 B/s up); "none" leaves the network
+//     alone; a number sets the download rate at Fast 4G's latency. Writes frames/ (the page's own
+//     screencast, each frame stamped), net.json (every byte arrival the browser saw) and page.json
+//     (the loader's state every 50 ms; the page's paint and resource timing at the end), until the
+//     stage has played for a few seconds.
 //
 //   node sightline/front-capture.mjs steps <url> <out-dir> <plan.json> [width height]
 //     The page opened with ?capture so its clock waits; each plan step can wait real time, wait
@@ -16,10 +18,11 @@
 //     each frame waits for its own S x dt of real time since navigation, so the page's stepped
 //     clock sees bytes arrive at the Fast 4G rate.
 //
-//   node sightline/front-capture.mjs accuracy <loader-dir> <serve.jsonl> <out.md> <out.mp4> <sha>
+//   node sightline/front-capture.mjs accuracy <loader-dir> <serve.jsonl> <out.md> <out.mp4> <sha> [title]
 //     Reads a loader run and front-serve.py's log of the same load: the loader's 100 percent total
-//     beside the server's byte sum, and its percent and time left over time beside the bytes the
-//     browser saw arrive; encodes the screencast at 30 fps with each frame held as long as it was.
+//     beside the server's byte sum, what the network had done at first paint, and its percent and
+//     time left over time beside the bytes the browser saw arrive; encodes the screencast at 30 fps
+//     with each frame held as long as it was.
 //
 // Chrome is always closed through the protocol (Browser.close), never killed.
 import { spawn } from 'node:child_process';
@@ -82,7 +85,7 @@ async function evaluate(page, expression) {
   return r.result.value;
 }
 
-async function loader(url, out) {
+async function loader(url, out, network = 'fast4g') {
   fs.mkdirSync(path.join(out, 'frames'), { recursive: true });
   const { page, close } = await launch(1440, 900);
   try {
@@ -90,7 +93,7 @@ async function loader(url, out) {
     await page.send('Network.enable');
     await page.send('Page.enable');
     await page.send('Runtime.enable');
-    await page.send('Network.emulateNetworkConditions', FAST_4G);
+    if (network !== 'none') await page.send('Network.emulateNetworkConditions', network === 'fast4g' ? FAST_4G : { ...FAST_4G, downloadThroughput: +network });
     // network times are monotonic seconds; requestWillBeSent pairs one with the wall clock
     page.on('Network.requestWillBeSent', (p) => {
       if (!net.clock) net.clock = p.wallTime - p.timestamp;
@@ -123,8 +126,13 @@ async function loader(url, out) {
     }
     await page.send('Page.stopScreencast');
     await sleep(200);
+    // what the page saw, on its own clock (ms from navigation): when it first painted, when each fetch began
+    const timing = await evaluate(page, `({ paint: performance.getEntriesByType('paint').map((e) => [e.name, e.startTime]),
+      resources: performance.getEntriesByType('resource').map((e) => [e.name, e.startTime, e.responseEnd, e.encodedBodySize]),
+      navigation: performance.getEntriesByType('navigation').map((e) => [e.name, e.responseEnd, e.encodedBodySize, e.domContentLoadedEventEnd]),
+      timeOrigin: performance.timeOrigin })`);
     fs.writeFileSync(path.join(out, 'net.json'), JSON.stringify({ clock: net.clock, start, requests: Object.values(net.requests) }));
-    fs.writeFileSync(path.join(out, 'page.json'), JSON.stringify({ frames, states }));
+    fs.writeFileSync(path.join(out, 'page.json'), JSON.stringify({ frames, states, timing }));
     console.log(`${frames.length} frames, ${states.length} states, ${Object.keys(net.requests).length} requests`);
   } finally {
     await close();
@@ -202,15 +210,16 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
   }
 }
 
-async function accuracy(dir, serveLog, outMd, outMp4, sha) {
+async function accuracy(dir, serveLog, outMd, outMp4, sha, title = 'a cold load under Fast 4G') {
   const { execFileSync } = await import('node:child_process');
   const net = JSON.parse(fs.readFileSync(path.join(dir, 'net.json'), 'utf8'));
-  const { frames, states } = JSON.parse(fs.readFileSync(path.join(dir, 'page.json'), 'utf8'));
+  const { frames, states, timing } = JSON.parse(fs.readFileSync(path.join(dir, 'page.json'), 'utf8'));
   const served = fs.readFileSync(serveLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const wall = (mono) => mono + net.clock;
   const nav = wall(Math.min(...net.requests.map((r) => r.sent)));
   // every chunk the browser saw arrive, in order: [seconds from navigation, body bytes]
-  const chunks = net.requests.filter((r) => !r.url.startsWith('data:')).flatMap((r) => r.chunks.map((c) => [wall(c[0]) - nav, c[1], r.url])).sort((a, b) => a[0] - b[0]);
+  const fetched = net.requests.filter((r) => !/^(data|blob):/.test(r.url));
+  const chunks = fetched.flatMap((r) => r.chunks.map((c) => [wall(c[0]) - nav, c[1], r.url])).sort((a, b) => a[0] - b[0]);
   const done = states.find((s) => s.ready && s.got === s.of);
   const lastByte = chunks[chunks.length - 1][0];
   const kb = (b) => (b / 1000).toFixed(1);
@@ -222,19 +231,26 @@ async function accuracy(dir, serveLog, outMd, outMp4, sha) {
     rows.push({ t, seen, s });
   }
   const sum = served.reduce((a, q) => a + q.body, 0);
+  // first paint against the fetches, on the page's own clock (ms from navigation)
+  const paint = Object.fromEntries(timing.paint);
+  const doc = timing.navigation[0];
+  const firstFetch = timing.resources.filter((r) => !/^(data|blob):/.test(r[0])).sort((a, b) => a[1] - b[1])[0];
+  const netAt = (ms) => fetched.filter((r) => wall(r.sent) - (timing.timeOrigin / 1000) <= ms / 1000).map((r) => new URL(r.url).pathname);
   const total = done ? done.of : NaN;
   const lines = [
     'Written by tm/frontend (claude-opus-5-5).', '',
-    '# Loader accuracy: a cold load under Fast 4G', '',
-    `Commit \`${sha}\`. One cold load of \`http://127.0.0.1:8773/sightline/\` in a fresh headless Chrome for Testing 156 profile (no cache), throttled with \`Network.emulateNetworkConditions\` at DevTools' Fast 4G preset (165 ms, 1,012,500 B/s down, 168,750 B/s up), served by \`sightline/front-serve.py\`, which logs the body bytes it writes per request. Made with \`node sightline/front-capture.mjs loader\` then \`accuracy\`; \`loader-fast4g.mp4\` is the page's own screencast of the same load.`, '',
+    `# Loader accuracy: ${title}`, '',
+    `Commit \`${sha}\`. One cold load of \`http://127.0.0.1:8773/sightline/\` in a fresh headless Chrome for Testing 156 profile (no cache), served by \`sightline/front-serve.py\`, which logs the body bytes it writes per request. Made with \`node sightline/front-capture.mjs loader\` then \`accuracy\`; \`${path.basename(outMp4)}\` is the page's own screencast of the same load.`, '',
+    '## First paint, before any fetch', '',
+    `Read from the page's own Performance timeline (ms from navigation): the document had arrived at ${doc[1].toFixed(0)} ms; first paint at ${(paint['first-paint'] || NaN).toFixed(0)} ms and first contentful paint at ${(paint['first-contentful-paint'] || NaN).toFixed(0)} ms; the first fetch after the document, \`${firstFetch ? new URL(firstFetch[0]).pathname : 'none'}\`, began at ${firstFetch ? firstFetch[1].toFixed(0) : 'n/a'} ms, ${firstFetch ? (firstFetch[1] - paint['first-paint']).toFixed(0) : 'n/a'} ms after first paint. Requests DevTools saw sent by first paint: ${netAt(paint['first-paint']).map((p) => '\`' + p + '\`').join(', ')}.`, '',
     '## The total at 100 percent', '',
     `- Loader at 100 percent: **${total.toLocaleString('en-US')} bytes** (\`${done ? done.words : 'never reached'}\`).`,
     `- Server log, every request of the load: **${sum.toLocaleString('en-US')} bytes** of body in ${served.length} requests.`,
     `- ${total === sum ? 'Equal, to the byte.' : `Difference: ${(sum - total).toLocaleString('en-US')} bytes.`}`, '',
     '| Request | Server body bytes | Loader counted it as |', '|---|---:|---|',
-    ...served.map((q) => `| \`${q.path}\` | ${q.body.toLocaleString('en-US')} | ${/manifest\.json$/.test(q.path) ? 'the manifest, streamed' : /\.(bin)$|stage\.min\.js$/.test(q.path) ? 'a manifest asset, streamed' : 'shell (Resource Timing)'} |`), '',
+    ...served.map((q) => `| \`${q.path}\` | ${q.body.toLocaleString('en-US')} | ${/manifest\.json$/.test(q.path) ? 'the manifest, streamed' : /^\/sightline\/(\?.*)?$/.test(q.path) ? 'the page itself (Resource Timing)' : 'a manifest asset, streamed'} |`), '',
     '## Percent and time left against real arrival', '',
-    `Times are seconds from navigation, read every 50 ms or so while the load ran. "Arrived" is every body byte the browser had received by then from the server (DevTools \`Network.dataReceived\`; the door line's inline font, a data URL, is left out as the page never fetches it), "loader counted" what the page had counted, "loader shows" its line of words. The last byte arrived at ${lastByte.toFixed(2)} s; "really left" is the time from each row to it.`, '',
+    `Times are seconds from navigation, read every 50 ms or so while the load ran. "Arrived" is every body byte the browser had received by then from the server (DevTools \`Network.dataReceived\`), "loader counted" what the page had counted, "loader shows" its line of words. The last byte arrived at ${lastByte.toFixed(2)} s; "really left" is the time from each row to it.`, '',
     `The words are rewritten every 150 ms so they can be read, and hold still while the stage's script runs and sets up on the main thread (${(done && done.cost || []).map((c) => `${c[0]} ${Math.round(c[2])} ms`).join(', ')}); the line under Kern follows the counted bytes every frame.`, '',
     '| t (s) | Arrived (kB) | Loader counted (kB) | Loader shows | Real percent | Really left (s) |', '|---:|---:|---:|---|---:|---:|',
     ...rows.map(({ t, seen, s }) => `| ${t.toFixed(2)} | ${kb(seen)} | ${kb(s.got)} | ${s.words || '(no words yet)'} | ${total ? Math.floor(seen / total * 100) + '%' : ''} | ${Math.max(0, lastByte - t).toFixed(2)} |`),

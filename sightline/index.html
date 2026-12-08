@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<!-- Written by tm/frontend (claude-opus-5-5). Sightline round 2: a throwaway prototype of the home, for desktop Chrome. -->
+<!-- Written by tm/frontend (claude-opus-5-5). Sightline round 3: a throwaway prototype of the home, for desktop Chrome.
+     Everything first paint needs is inline, written by front-inline.py between the markers: edit sightline.css,
+     sightline.js and the drawings there, then run it. Nothing is fetched until sightline.js starts the load. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -7,26 +9,543 @@
 <title>Lilo · Your agent, my agent. Let's connect.</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f1f1ee">
-<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/Barlow-Medium.woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css">
-<!-- The door line's own face, cut to its letters (front-inline.py), so it is set at first paint. -->
-<!-- door-font --><style>@font-face{font-family:"Lilo Door";font-weight:600;font-display:block;src:url(data:font/woff2;base64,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) format("woff2")}</style><!-- /door-font -->
-<link rel="stylesheet" href="sightline.css">
+<!-- First paint waits for the logo, the door line, Kern and his line to be parsed (all inline), never for the network. -->
+<link rel="expect" href="#status" blocking="render">
+<!-- favicon --><link rel="icon" href="data:image/x-icon;base64,AAABAAMAEBAAAAAAIACGAAAANgAAACAgAAAAACAAogAAALwAAAAwMAAAAAAgAMQAAABeAQAAiVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAATUlEQVR4nGMUE+H/z0ABYKJEMwMDAwMLjPHy9Qe4oLioAAofGxAXFaCOC6jnBXQAcyIywOatgffCMDAAayxgC21ssUIVF1BsAOOA50YAINYOlQc4phEAAAAASUVORK5CYIKJUE5HDQoaCgAAAA1JSERSAAAAIAAAACAIBgAAAHN6evQAAABpSURBVHicYxQT4f/PMICAaSAtH3UAAwMDAwu6wMvXH7AqFBcVwCtPLICZAwMDHgKjDhh1AEYuIATQUzEuQGxuGfAQGHXAqANGHTDqgFEHEF0XEFu2E1tXwMCAh8CoA0YdwDjaNxzxDgAABhsOtR19NwwAAAAASUVORK5CYIKJUE5HDQoaCgAAAA1JSERSAAAAMAAAADAIBgAAAFcC+YcAAACLSURBVHic7dk7CoAwEABRI/Za+Ln/8cTGG2ibJmjYYliY16rokGJZLPs6P0NiI/0BUQbQDKBNrQvndX8+fGxL1/0R9btq6U/AAJoBNANo6QOag6xXa9D8ERmC6U/AAJoBNANoBtAMoBlAM4BmAC20kUU2qcgGV0t/AgbQDKAZQEsfUPxTDzOAZgDtBQ8QDtWL5T3uAAAAAElFTkSuQmCC"><!-- /favicon -->
+<!-- The door line's and the loader's words' own faces, cut to their letters, so they are set at first paint. -->
+<!-- faces --><script>[["Lilo Door",600,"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"],["Lilo Status",500,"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"]].forEach(function(f){var b=atob(f[2]),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);document.fonts.add(new FontFace(f[0],a.buffer,{weight:String(f[1])}))});</script><!-- /faces -->
+<!-- The live home's site.css without its faces (the loader brings them), then sightline.css. -->
+<!-- style --><style>
+/* littleorgans.com: the door and its room. */
+:root {
+  --ink: #16140f;
+  --paper: #f1f1ee;
+  --body: 1.125rem;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font: 400 var(--body) / 1.4 Barlow, sans-serif;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+a,
+.talk button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline 1px;
+  text-underline-offset: .26em;
+}
+
+a:hover,
+a:active,
+button:hover,
+button:active {
+  text-decoration-thickness: 2px;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+/* ---------- The room: one 1440 x 900 composition, scaled whole to the screen ----------
+   Every length inside is in cqw of the room, so words and picture keep their places:
+   1cqw is 14.4 px at 1440. The edge is the picture's 96 px margin. The words below share it. */
+main {
+  width: min(100%, 160svh);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.room,
+.words {
+  --edge: 6.667cqw;
+}
+
+.room {
+  position: relative;
+  aspect-ratio: 1440 / 900;
+}
+
+.scene,
+.scene img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.logo {
+  position: absolute;
+  top: 3.889cqw;
+  left: var(--edge);
+  width: auto;
+  height: max(24px, 3.333cqw);
+}
+
+.door {
+  position: absolute;
+  z-index: 1; /* Above the picture, whose box covers the room, so "Let's connect." can be pressed. */
+  top: 3.889cqw;
+  right: var(--edge);
+}
+
+.line {
+  margin-inline-start: -.037em; /* The first glyph's side bearing. */
+  font: 600 3.194cqw / 1.04 "Barlow Semi Condensed", sans-serif;
+  letter-spacing: -.005em;
+}
+
+.line span {
+  display: block;
+  white-space: nowrap; /* Break only between the two sentences. */
+}
+
+/* "Let's connect." goes to his X; a hairline says it can be pressed, and the headline keeps its set. */
+.line a {
+  display: inline;
+  min-height: 0;
+  font-weight: inherit;
+  text-decoration: underline .03em;
+  text-underline-offset: .12em;
+}
+
+.line a:hover,
+.line a:active {
+  text-decoration-thickness: .06em;
+}
+
+/* ---------- Below the room: two lines, two ideas, what comes next and the way in ---------- */
+.words {
+  padding: 6.667cqw var(--edge) 8.333cqw;
+  font-size: max(var(--body), 1.667cqw);
+  line-height: 1.45;
+}
+
+.words p {
+  text-wrap: pretty; /* No word left alone on a last line. */
+}
+
+/* Narrower than a laptop, his two lines wrap: a step between them keeps each one whole. */
+@media (max-width: 1023px), (max-aspect-ratio: 4 / 5) {
+  .words > p + p {
+    margin-block-start: 10px;
+  }
+}
+
+.ideas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3.333cqw;
+  margin-block-start: 6.667cqw;
+  padding: 0;
+  list-style: none;
+}
+
+.ideas img {
+  display: block;
+  width: auto;
+  height: 11.25cqw; /* As drawn, 162 px at 1440: one unit, one floor across both. */
+  margin-block-end: 2.222cqw;
+}
+
+.ideas h2,
+.give-label {
+  font: 600 1em / 1.3 "Barlow Semi Condensed", sans-serif;
+}
+
+.connect {
+  margin-block-start: 6.667cqw;
+}
+
+.words .talk {
+  margin-block-start: .556cqw;
+}
+
+.words .talk a,
+.words .talk button {
+  display: inline-flex;
+  gap: .35em;
+  min-height: 44px;
+}
+
+.talk svg {
+  width: .8em;
+  height: .8em;
+  flex: none;
+}
+
+/* Open, the arrow turns down to the line it opened. */
+.talk [aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+
+/* ---------- The line for your agent: a panel under "Talk to my agent" ----------
+   Copy sits where a code block keeps it, top right, which keeps the panel short. */
+.give {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  column-gap: 1em;
+  max-width: 16.5em; /* Just wider than the address, so Copy closes the block. */
+  margin-block-start: 1.111cqw;
+  scroll-margin-block-end: 48px;
+}
+
+.give[hidden] {
+  display: none;
+}
+
+.give-line {
+  grid-column: 1 / -1;
+  user-select: all;
+}
+
+/* The address whole and the second sentence on its own line; each breaks inside only when it no
+   longer fits the line on its own, the address first after its slash (index.html's wbr). */
+.give-line span {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.give-copy {
+  grid-area: 1 / 2;
+  justify-self: end;
+  min-width: 4.5em;
+  min-height: 44px;
+  padding-inline: .75em;
+  border: 1px solid;
+  text-align: center;
+  font-weight: 500;
+}
+
+/* Its border doubles, as a link's underline does; only under a pointer, so a tapped Copy shows no stuck hover. */
+@media (hover: hover) {
+  .give-copy:hover {
+    box-shadow: inset 0 0 0 1px;
+  }
+}
+
+.give-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Portrait phones and tall screens: the words first, the picture under them ----------
+   Phones turned on their side keep the wide room. index.html repeats this query on its picture. */
+@media (max-width: 679px) and (max-aspect-ratio: 1 / 1), (max-aspect-ratio: 4 / 5) {
+  main {
+    width: 100%;
+  }
+
+  .room,
+  .words {
+    --edge: 24px;
+  }
+
+  .words {
+    padding-block: 48px 72px;
+    font-size: var(--body);
+  }
+
+  .ideas {
+    grid-template-columns: 1fr;
+    gap: 48px;
+    margin-block-start: 56px;
+  }
+
+  .ideas img {
+    /* The crew at their widest (440 x 162 as drawn) still clear both edges. */
+    height: min(120px, (100cqw - 2 * var(--edge)) * 162 / 440);
+    margin-block-end: 16px;
+  }
+
+  .connect {
+    margin-block-start: 56px;
+  }
+
+  .words .talk {
+    margin-block-start: 4px;
+  }
+
+  .give {
+    max-width: none;
+    margin-block-start: 16px;
+  }
+
+  .room {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100svh;
+    aspect-ratio: auto;
+    padding-block-start: 32px;
+  }
+
+  .logo,
+  .door {
+    position: static;
+  }
+
+  .logo {
+    align-self: flex-start;
+    height: 40px;
+    margin-inline-start: var(--edge);
+  }
+
+  .door {
+    margin: 24px var(--edge) 0;
+  }
+
+  .line {
+    /* Sized to the earlier, longer first sentence (about 12.3em); the shorter one fits with room. */
+    font-size: min(2.125rem, calc((100vw - 2 * var(--edge)) / 12.4));
+  }
+
+  /* The picture always spans the width, left edge to right, and sits on the screen's bottom edge.
+     index.html picks the cut that fits the screen; a screen lower than its cut scrolls. */
+  .scene {
+    position: relative;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    margin-block-start: 8px;
+  }
+
+  .scene img {
+    position: static;
+    height: auto;
+  }
+}
+
+/* Sightline round 3: the page layer. The loader, the header that never moves, the titles and the
+   page coming in. Written by tm/frontend (claude-opus-5-5). index.html carries it inline
+   (front-inline.py), so first paint waits on nothing. */
+html {
+  scrollbar-width: none;
+  --kern-h: 29svh;   /* the loader's Kern: a third of the opening shot's (sightline.js grows him into it) */
+  --steps: 3;        /* steps from the centre to either end of the line (sightline.js reads it) */
+}
+
+/* Until the page has come in, the window holds still: the stage, the loader and the header fill it. */
+html:not(.is-page) {
+  overflow: hidden;
+}
+
+/* ---------- The stage: hall.js's canvas, behind everything, shown once the loader hands over ---------- */
+.stage {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+html.is-page .stage {
+  visibility: hidden;
+}
+
+/* ---------- The header: the live home's logo and door line, where its first view puts them ---------- */
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  pointer-events: none;
+  --room: 0; /* 1 while the lit room is behind it: white logo, paper words; sightline.js eases it back on the exit */
+}
+
+html.on-room .top {
+  --room: 1;
+}
+
+.top .room {
+  width: min(100%, 160svh);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.top .logo,
+.top .door {
+  pointer-events: auto;
+}
+
+/* The logo files' two fills only: Lilo black on the paper, the white logo once the room is behind. */
+.top .logo g {
+  fill: color-mix(in srgb, #fff calc(var(--room) * 100%), #16140f);
+}
+
+.top .door {
+  color: color-mix(in srgb, var(--paper) calc(var(--room) * 100%), var(--ink));
+}
+
+/* The door line in its own face, cut to its letters (index.html), then the site's. */
+.top .line {
+  font-family: "Lilo Door", "Barlow Semi Condensed", sans-serif;
+}
+
+/* ---------- The loader ---------- */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+}
+
+.walk {
+  position: relative;
+  width: calc(var(--kern-h) * 1.5);
+  height: var(--kern-h);
+}
+
+/* He stands with his hip on the centre of the line, facing us; sightline.js walks him from there
+   and mirrors him about his hip. --hip and --tall are his box's units (front-inline.py). */
+.kern {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--hip) * var(--kern-h) / var(--tall));
+  transform-origin: calc(var(--hip) * var(--kern-h) / var(--tall)) 100%;
+  height: var(--kern-h);
+  width: auto;
+  overflow: visible;
+  fill: var(--ink);
+}
+
+/* One thin line under his feet, filling with the bytes. */
+.track {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 2px;
+  background: color-mix(in srgb, var(--ink) 16%, var(--paper));
+}
+
+.fill {
+  height: 100%;
+  background: var(--ink);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.status {
+  min-height: 1.4em;
+  margin-block-start: 22px;
+  color: color-mix(in srgb, var(--ink) 72%, var(--paper));
+  font: 500 0.9375rem / 1.4 "Lilo Status", Barlow, sans-serif; /* its letters inline (index.html), so it never reflows */
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+}
+
+/* ---------- The titles: the giant facing us, on the logo's left edge, low in the room ---------- */
+.titles {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.titles .room {
+  width: min(100%, 160svh);
+  height: 100%;
+  margin-inline: auto;
+  container-type: size;
+}
+
+.title {
+  position: absolute;
+  left: var(--edge);
+  bottom: 8.333cqw;
+  color: var(--paper);
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+/* His light, one short rule over the name. */
+.title::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 3px;
+  margin-block-end: 14px;
+  background: var(--hue);
+}
+
+.title-name {
+  font: 600 3.4rem / 1 "Barlow Semi Condensed", sans-serif;
+  letter-spacing: -0.005em;
+}
+
+.title-role {
+  margin-block-start: 10px;
+  font: 500 1.125rem / 1.3 Barlow, sans-serif;
+}
+
+/* ---------- The page: the thesis and the live home's words, coming in once the hall has gone ---------- */
+.page {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  background: var(--paper);
+  opacity: 0;
+}
+
+html.is-page .page {
+  opacity: 1;
+}
+
+/* The words begin under the header, on its left edge. */
+.page .words {
+  padding-block-start: 20cqw;
+}
+
+/* His poses: one shown at a time (sightline.js). */
+.kern path[hidden] {
+  display: none;
+}
+</style><!-- /style -->
 </head>
 <body>
-<!-- The stage: hall.js draws the hall here once the loader has brought it (sightline.js). -->
-<canvas id="stage" class="stage" role="img" aria-label="The cast hall: four giants turn on one plinth, each in his own coloured light."></canvas>
-<!-- The giant facing us: his name and title (sightline.js, on sightline:giant). -->
-<div class="titles"><div id="titles" class="room" aria-live="polite"></div></div>
-<!-- The loader: a small flat Kern pacing the line that fills as the bytes arrive, one line of words under it. -->
-<div id="loader" class="loader">
-  <div class="walk">
-    <!-- loader-kern --><svg id="kern" class="kern" viewBox="0 0 63 231" data-hip="25.7" data-step="39.6" data-advance="0,1.4,5.6,11.8,19.2,27.1,33.7,38" aria-hidden="true"><path d="M41.1 226L25.7 164.4L10.4 225.9L22.4 225.9L22.4 230.4L9.3 230.4L1.4 230.4L1.4 225.9L2.2 225.9L21.6 147.9L21.6 147.7L12.3 147.2L13.8 117.3L10.8 117.1L11 114.1L0 113.5L0.3 107.1L11.4 50.1L17.3 51.3L17.4 49.3L25.9 49.8L27.1 26.8L21.4 20.5L22.4 1.5L52.9 3.1L51.5 29.1L51.5 29.1L51.3 32.1L44.4 31.7L41.5 28.6L33 28.1L31.9 50.1L44.4 50.8L39.2 148.6L29.9 148.1L48.9 224.1L61.4 220.9L62.4 225.3L49.9 228.4L49.9 228.4L42.2 230.4L42.2 230.4L42.1 230.4L41 226ZM11.4 107.1L14.4 107.3L17.1 54.9L6.9 107.4L11.3 107.6ZM44.8 23.2L45 19.2L37 18.8L36.8 22.8Z"/><path d="M39.6 226L25.7 165.5L11.9 225.9L23.9 225.9L23.9 230.4L10.8 230.4L2.9 230.4L2.9 225.9L3.7 225.9L21.6 147.6L21.6 147.4L12.3 146.9L13.8 117L10.8 116.8L11 113.8L0 113.3L0.3 106.8L11.4 49.8L17.3 51L17.4 49L25.9 49.5L27.1 26.5L21.4 20.2L22.4 1.2L52.9 2.8L51.5 28.8L51.5 28.8L51.3 31.8L44.4 31.4L41.5 28.3L33 27.8L31.9 49.8L44.4 50.5L39.2 148.3L29.9 147.8L47.4 224.2L60 221.3L61 225.7L48.4 228.6L48.4 228.6L40.6 230.4L40.6 230.4L40.5 230.4L39.5 226ZM11.4 106.8L14.4 107L17.1 54.6L6.9 107.1L11.3 107.3ZM44.8 22.9L45 18.9L37 18.5L36.8 22.5Z" hidden/><path d="M35.5 225.9L25.7 170.2L16 225.9L28.3 225.9L28.3 230.4L15.2 230.4L7.3 230.4L7.3 225.9L7.9 225.9L21.7 146.9L21.6 146.7L12.3 146.2L13.8 116.3L10.8 116.2L11 113.2L0 112.6L0.3 106.1L11.4 49.2L17.3 50.3L17.4 48.4L25.9 48.8L27.1 25.8L21.4 19.5L22.4 0.6L52.9 2.2L51.5 28.1L51.5 28.1L51.3 31.1L44.4 30.8L41.5 27.6L33 27.2L31.9 49.1L44.4 49.8L39.2 147.7L29.8 147.2L43.4 224.6L56.1 222.3L56.9 226.8L44.1 229L44.1 229L36.2 230.4L36.2 230.4L36.2 230.4L35.4 225.9ZM11.4 106.2L14.4 106.3L17.1 53.9L6.9 106.4L11.3 106.7ZM44.8 22.3L45 18.3L37 17.9L36.8 21.9Z" hidden/><path d="M37.2 225.2L50.1 223.9L50.5 228.4L37.6 229.6L37.6 229.6L34.9 229.9L34.9 230.4L29.6 230.4L29.6 230.4L21.9 230.4L13.9 230.4L13.9 225.9L14.3 225.9L21.7 146.4L21.7 146.2L12.3 145.7L13.8 115.7L10.8 115.6L11 112.6L0 112L0.3 105.5L11.4 48.6L17.3 49.7L17.4 47.8L25.9 48.2L27.1 25.3L21.4 19L22.4 0L52.9 1.6L51.5 27.6L51.5 27.6L51.3 30.6L44.4 30.2L41.5 27L33 26.6L31.9 48.6L44.4 49.2L39.2 147.1L29.8 146.6ZM22.3 225.9L29.2 225.9L25.7 189.2ZM11.4 105.6L14.4 105.8L17.1 53.4L6.9 105.9L11.3 106.1ZM44.8 21.7L45 17.7L37 17.3L36.8 21.3Z" hidden/><path d="M42.7 230.4L42.7 230.4L29.7 230.4L21.7 230.4L21.7 225.9L21.7 146.2L12.3 145.7L13.8 115.7L10.8 115.6L11 112.6L0 112L0.3 105.5L11.4 48.6L17.3 49.7L17.4 47.8L25.9 48.3L27.1 25.3L21.4 19L22.4 0L52.9 1.6L51.5 27.6L51.5 27.6L51.3 30.6L44.4 30.2L41.5 27L33 26.6L31.9 48.6L44.4 49.2L39.2 147.1L29.7 146.6L29.7 225.9L42.7 225.9L42.7 225.9ZM11.4 105.6L14.4 105.8L17.1 53.4L6.9 105.9L11.3 106.1ZM44.8 21.7L45 17.7L37 17.3L36.8 21.3Z" hidden/><path d="M14.3 225.9L21.7 146.4L21.7 146.2L12.3 145.7L13.8 115.7L10.8 115.6L11 112.6L0 112L0.3 105.5L11.4 48.6L17.3 49.7L17.4 47.8L25.9 48.2L27.1 25.3L21.4 19L22.4 0L52.9 1.6L51.5 27.6L51.5 27.6L51.3 30.6L44.4 30.2L41.5 27L33 26.6L31.9 48.6L44.4 49.2L39.2 147.1L29.8 146.6L37.2 225.2L50.1 223.9L50.5 228.4L37.6 229.6L37.6 229.6L34.9 229.9L34.9 230.4L29.6 230.4L29.6 230.4L21.9 230.4L13.9 230.4L13.9 225.9ZM29.2 225.9L25.7 189.2L22.3 225.9ZM11.4 105.6L14.4 105.8L17.1 53.4L6.9 105.9L11.3 106.1ZM44.8 21.7L45 17.7L37 17.3L36.8 21.3Z" hidden/><path d="M7.9 225.9L21.7 146.9L21.6 146.7L12.3 146.2L13.8 116.3L10.8 116.2L11 113.2L0 112.6L0.3 106.1L11.4 49.2L17.3 50.3L17.4 48.4L25.9 48.8L27.1 25.8L21.4 19.5L22.4 0.6L52.9 2.2L51.5 28.1L51.5 28.1L51.3 31.1L44.4 30.8L41.5 27.6L33 27.2L31.9 49.1L44.4 49.8L39.2 147.7L29.8 147.2L43.4 224.6L56.1 222.3L56.9 226.8L44.1 229L44.1 229L36.2 230.4L36.2 230.4L36.2 230.4L35.4 225.9L35.5 225.9L25.7 170.2L16 225.9L28.3 225.9L28.3 230.4L15.2 230.4L7.3 230.4L7.3 225.9ZM11.4 106.2L14.4 106.3L17.1 53.9L6.9 106.4L11.3 106.7ZM44.8 22.3L45 18.3L37 17.9L36.8 21.9Z" hidden/><path d="M3.7 225.9L21.6 147.6L21.6 147.4L12.3 146.9L13.8 117L10.8 116.8L11 113.8L0 113.3L0.3 106.8L11.4 49.8L17.3 51L17.4 49L25.9 49.5L27.1 26.5L21.4 20.2L22.4 1.2L52.9 2.8L51.5 28.8L51.5 28.8L51.3 31.8L44.4 31.4L41.5 28.3L33 27.8L31.9 49.8L44.4 50.5L39.2 148.3L29.9 147.8L47.4 224.2L60 221.3L61 225.7L48.4 228.6L48.4 228.6L40.6 230.4L40.6 230.4L40.5 230.4L39.5 226L39.6 226L25.7 165.5L11.9 225.9L23.9 225.9L23.9 230.4L10.8 230.4L2.9 230.4L2.9 225.9ZM11.4 106.8L14.4 107L17.1 54.6L6.9 107.1L11.3 107.3ZM44.8 22.9L45 18.9L37 18.5L36.8 22.5Z" hidden/><path d="M16 225.9L16 145.9L12.3 145.7L13.8 115.7L10.8 115.6L11 112.6L0 112L0.3 105.5L11.4 48.6L17.3 49.7L17.4 47.8L25.9 48.3L27.1 25.3L21.4 19L22.4 0L52.9 1.6L51.5 27.6L51.5 27.6L51.3 30.6L44.4 30.2L41.5 27L33 26.6L31.9 48.6L44.4 49.2L39.2 147.1L35.5 146.9L35.5 225.9L48.5 225.9L48.5 230.4L35.5 230.4L27.5 230.4L27.5 230.4L27.5 225.9L27.5 225.9L27.5 146.5L24 146.3L24 225.9L24 225.9L24 230.4L24 230.4L16 230.4ZM11.4 105.6L14.4 105.8L17.1 53.4L6.9 105.9L11.3 106.1ZM44.8 21.7L45 17.7L37 17.3L36.8 21.3Z" hidden/></svg><!-- /loader-kern -->
-    <div id="track" class="track" role="progressbar" aria-label="Loading the hall" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill" class="fill"></div></div>
-  </div>
-  <p id="status" class="status" aria-hidden="true"></p>
-</div>
 <!-- The live home's logo and door line, in their own places from first paint to the page. -->
 <header id="top" class="top">
   <div class="room">
@@ -36,7 +555,19 @@
     </div>
   </div>
 </header>
-<!-- The page: the thesis and the live home's words, coming in as the hall falls away. -->
+<!-- The stage: hall.js draws the hall here once the loader has brought it (sightline.js). -->
+<canvas id="stage" class="stage" role="img" aria-label="The cast hall: four giants turn on one plinth, each in his own coloured light."></canvas>
+<!-- The giant facing us: his name and title (sightline.js, on sightline:giant). -->
+<div class="titles"><div id="titles" class="room" aria-live="polite"></div></div>
+<!-- The loader: a small flat Kern pacing the line that fills as the bytes arrive, one line of words under it. -->
+<div id="loader" class="loader">
+  <div class="walk">
+    <!-- loader-kern --><svg id="kern" class="kern" viewBox="0 0 72 231" data-hip="35.0" data-step="39.6" data-advance="0,1.4,5.6,11.8,19.2,27.1,33.7,38" data-stand="8" data-turn="9,10,11" data-first="11" style="--hip:35;--tall:231" aria-hidden="true"><path d="M50.3 226L35 164.4L19.7 225.9L31.7 225.9L31.7 230.4L18.6 230.4L10.7 230.4L10.7 225.9L11.4 225.9L30.9 147.9L30.8 147.7L21.5 147.2L23.1 117.3L20.1 117.1L20.2 114.1L9.3 113.5L9.6 107.1L20.7 50.1L26.5 51.3L26.6 49.3L35.1 49.8L36.3 26.8L30.7 20.5L31.7 1.5L62.1 3.1L60.7 29.1L60.7 29.1L60.6 32.1L53.6 31.7L50.8 28.6L42.3 28.1L41.1 50.1L53.6 50.8L48.5 148.6L39.2 148.1L58.1 224.1L70.6 220.9L71.7 225.3L59.2 228.4L59.2 228.4L51.4 230.4L51.4 230.4L51.3 230.4L50.2 226ZM20.6 107.1L23.6 107.3L26.4 54.9L16.1 107.4L20.6 107.6ZM54 23.2L54.3 19.2L46.3 18.8L46.1 22.8Z" hidden/><path d="M48.9 226L35 165.5L21.1 225.9L33.2 225.9L33.2 230.4L20.1 230.4L12.2 230.4L12.2 225.9L12.9 225.9L30.9 147.6L30.8 147.4L21.5 146.9L23.1 117L20.1 116.8L20.2 113.8L9.3 113.3L9.6 106.8L20.7 49.8L26.5 51L26.6 49L35.1 49.5L36.3 26.5L30.7 20.2L31.7 1.2L62.1 2.8L60.7 28.8L60.7 28.8L60.6 31.8L53.6 31.4L50.8 28.3L42.3 27.8L41.1 49.8L53.6 50.5L48.5 148.3L39.2 147.8L56.7 224.2L69.3 221.3L70.3 225.7L57.7 228.6L57.7 228.6L49.9 230.4L49.9 230.4L49.8 230.4L48.8 226ZM20.6 106.8L23.6 107L26.4 54.6L16.1 107.1L20.6 107.3ZM54 22.9L54.3 18.9L46.3 18.5L46.1 22.5Z" hidden/><path d="M44.7 225.9L35 170.2L25.3 225.9L37.6 225.9L37.6 230.4L24.5 230.4L16.6 230.4L16.6 225.9L17.2 225.9L30.9 146.9L30.9 146.7L21.5 146.2L23.1 116.3L20.1 116.2L20.2 113.2L9.3 112.6L9.6 106.1L20.7 49.2L26.5 50.3L26.6 48.4L35.1 48.8L36.3 25.8L30.7 19.5L31.7 0.6L62.1 2.2L60.7 28.1L60.7 28.1L60.6 31.1L53.6 30.8L50.8 27.6L42.3 27.2L41.1 49.1L53.6 49.8L48.5 147.7L39.1 147.2L52.6 224.6L65.4 222.3L66.1 226.8L53.4 229L53.4 229L45.5 230.4L45.5 230.4L45.4 230.4L44.7 225.9ZM20.6 106.2L23.6 106.3L26.4 53.9L16.1 106.4L20.6 106.7ZM54 22.3L54.3 18.3L46.3 17.9L46.1 21.9Z" hidden/><path d="M46.4 225.2L59.3 223.9L59.7 228.4L46.8 229.6L46.8 229.6L44.2 229.9L44.2 230.4L38.9 230.4L38.8 230.4L31.1 230.4L23.2 230.4L23.2 225.9L23.5 225.9L31 146.4L31 146.2L21.5 145.7L23.1 115.7L20.1 115.6L20.2 112.6L9.3 112L9.6 105.5L20.7 48.6L26.5 49.7L26.6 47.8L35.1 48.2L36.3 25.3L30.7 19L31.7 0L62.1 1.6L60.7 27.6L60.7 27.6L60.6 30.6L53.6 30.2L50.8 27L42.3 26.6L41.1 48.6L53.6 49.2L48.5 147.1L39 146.6ZM31.6 225.9L38.4 225.9L35 189.2ZM20.6 105.6L23.6 105.8L26.4 53.4L16.1 105.9L20.6 106.1ZM54 21.7L54.3 17.7L46.3 17.3L46.1 21.3Z" hidden/><path d="M52 230.4L52 230.4L39 230.4L31 230.4L31 225.9L31 146.2L21.5 145.7L23.1 115.7L20.1 115.6L20.2 112.6L9.3 112L9.6 105.5L20.7 48.6L26.5 49.7L26.6 47.8L35.1 48.3L36.3 25.3L30.7 19L31.7 0L62.1 1.6L60.7 27.6L60.7 27.6L60.6 30.6L53.6 30.2L50.8 27L42.3 26.6L41.1 48.6L53.6 49.2L48.5 147.1L39 146.6L39 225.9L52 225.9L52 225.9ZM20.6 105.6L23.6 105.8L26.4 53.4L16.1 105.9L20.6 106.1ZM54 21.7L54.3 17.7L46.3 17.3L46.1 21.3Z" hidden/><path d="M23.5 225.9L31 146.4L31 146.2L21.5 145.7L23.1 115.7L20.1 115.6L20.2 112.6L9.3 112L9.6 105.5L20.7 48.6L26.5 49.7L26.6 47.8L35.1 48.2L36.3 25.3L30.7 19L31.7 0L62.1 1.6L60.7 27.6L60.7 27.6L60.6 30.6L53.6 30.2L50.8 27L42.3 26.6L41.1 48.6L53.6 49.2L48.5 147.1L39 146.6L46.4 225.2L59.3 223.9L59.7 228.4L46.8 229.6L46.8 229.6L44.2 229.9L44.2 230.4L38.9 230.4L38.8 230.4L31.1 230.4L23.2 230.4L23.2 225.9ZM38.4 225.9L35 189.2L31.6 225.9ZM20.6 105.6L23.6 105.8L26.4 53.4L16.1 105.9L20.6 106.1ZM54 21.7L54.3 17.7L46.3 17.3L46.1 21.3Z" hidden/><path d="M17.2 225.9L30.9 146.9L30.9 146.7L21.5 146.2L23.1 116.3L20.1 116.2L20.2 113.2L9.3 112.6L9.6 106.1L20.7 49.2L26.5 50.3L26.6 48.4L35.1 48.8L36.3 25.8L30.7 19.5L31.7 0.6L62.1 2.2L60.7 28.1L60.7 28.1L60.6 31.1L53.6 30.8L50.8 27.6L42.3 27.2L41.1 49.1L53.6 49.8L48.5 147.7L39.1 147.2L52.6 224.6L65.4 222.3L66.1 226.8L53.4 229L53.4 229L45.5 230.4L45.5 230.4L45.4 230.4L44.7 225.9L44.7 225.9L35 170.2L25.3 225.9L37.6 225.9L37.6 230.4L24.5 230.4L16.6 230.4L16.6 225.9ZM20.6 106.2L23.6 106.3L26.4 53.9L16.1 106.4L20.6 106.7ZM54 22.3L54.3 18.3L46.3 17.9L46.1 21.9Z" hidden/><path d="M12.9 225.9L30.9 147.6L30.8 147.4L21.5 146.9L23.1 117L20.1 116.8L20.2 113.8L9.3 113.3L9.6 106.8L20.7 49.8L26.5 51L26.6 49L35.1 49.5L36.3 26.5L30.7 20.2L31.7 1.2L62.1 2.8L60.7 28.8L60.7 28.8L60.6 31.8L53.6 31.4L50.8 28.3L42.3 27.8L41.1 49.8L53.6 50.5L48.5 148.3L39.2 147.8L56.7 224.2L69.3 221.3L70.3 225.7L57.7 228.6L57.7 228.6L49.9 230.4L49.9 230.4L49.8 230.4L48.8 226L48.9 226L35 165.5L21.1 225.9L33.2 225.9L33.2 230.4L20.1 230.4L12.2 230.4L12.2 225.9ZM20.6 106.8L23.6 107L26.4 54.6L16.1 107.1L20.6 107.3ZM54 22.9L54.3 18.9L46.3 18.5L46.1 22.5Z" hidden/><path d="M25.2 225.9L25.2 145.9L21.5 145.7L23.1 115.7L20.1 115.6L20.2 112.6L9.3 112L9.6 105.5L20.7 48.6L26.5 49.7L26.6 47.8L35.1 48.3L36.3 25.3L30.7 19L31.7 0L62.1 1.6L60.7 27.6L60.7 27.6L60.6 30.6L53.6 30.2L50.8 27L42.3 26.6L41.1 48.6L53.6 49.2L48.5 147.1L44.7 146.9L44.7 225.9L57.7 225.9L57.7 230.4L44.7 230.4L36.7 230.4L36.7 230.4L36.7 225.9L36.7 225.9L36.7 146.5L33.2 146.3L33.2 225.9L33.2 225.9L33.2 230.4L33.2 230.4L25.2 230.4ZM20.6 105.6L23.6 105.8L26.4 53.4L16.1 105.9L20.6 106.1ZM54 21.7L54.3 17.7L46.3 17.3L46.1 21.3Z" hidden/><path d="M15.8 145.7L17.3 112.7L0 112L0.5 105.6L0.3 105.5L11.9 48.6L15.1 48.6L20.2 49.7L20.3 47.8L33.6 47.8L34.6 26.6L30.7 26.3L25 19L25.9 0L38.4 0L64.7 1.6L63.5 27.6L61.8 27.6L61.7 30.6L52.7 30.6L46.6 30.2L44.2 27.2L42.8 27.1L41.8 48.2L58.6 49.2L54.2 147.1L48.3 147.1L48.3 225.9L60.1 225.9L60.1 230.4L48.3 230.4L37.4 230.4L36.9 230.4L36.9 225.9L37.4 225.9L37.4 147L32.6 146.7L32.6 225.9L33.1 225.9L33.1 230.4L32.6 230.4L21.7 230.4L21.2 230.4L21.2 225.9L21.7 225.9L21.7 146ZM17.6 106L20 52.6L9.2 105.7ZM45.4 17.5L38.4 17.5L38.4 21.5L45.4 21.5Z" hidden/><path d="M16.1 112.6L0.1 112L0.6 105.7L0.3 105.5L9.3 48.6L14.8 48.6L17.8 49.7L17.8 47.8L32.5 47.8L33 27.1L25.3 26.3L22 19L22.5 0L44.1 0L59.4 1.6L58.7 27.6L55.7 27.6L55.6 30.6L41.1 30.6L40.7 47.8L43.8 47.8L57.3 49.2L54.7 147.1L48.3 147.1L48.3 225.9L55.7 225.9L55.7 230.4L48.3 230.4L37.4 230.4L36.5 230.4L36.5 225.9L37.4 225.9L37.4 147.1L32.6 147.1L32.6 225.9L33.5 225.9L33.5 230.4L32.6 230.4L21.7 230.4L20.8 230.4L20.8 225.9L21.7 225.9L21.7 146.3L15.3 145.7ZM17.7 51.7L9.2 105.6L16.3 105.9ZM39.9 17.5L39.9 21.5L46 21.5L46 17.5ZM56.4 17.5L50.3 17.5L50.3 21.5L56.4 21.5Z" hidden/><path d="M20 112.5L9.6 112L9.9 106.8L9.6 106.8L9.6 105.5L13.6 48.6L20 48.6L20 47.8L32 47.8L32 30.6L26 30.6L26 27.6L22.5 27.6L22.5 0L47.5 0L47.5 27.6L44 27.6L44 30.6L38 30.6L38 47.8L50 47.8L50 48.6L56.4 48.6L60.4 105.5L60.4 106.8L60.1 106.8L60.4 112L50 112.5L50 147.1L44.7 147.1L44.7 225.9L45.7 225.9L45.7 230.4L44.7 230.4L36.7 230.4L35.7 230.4L35.7 225.9L36.7 225.9L36.7 147.1L33.2 147.1L33.2 225.9L34.2 225.9L34.2 230.4L33.2 230.4L25.2 230.4L24.2 230.4L24.2 225.9L25.2 225.9L25.2 147.1L20 147.1ZM53.9 105.5L50 49.8L50 105.7L53.6 105.5ZM16.1 105.5L16.4 105.5L20 105.7L20 49.8ZM25.5 17.5L25.5 21.5L32.5 21.5L32.5 17.5ZM44.5 17.5L37.5 17.5L37.5 21.5L44.5 21.5Z"/></svg><!-- /loader-kern -->
+    <div id="track" class="track" role="progressbar" aria-label="Loading the hall" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill" class="fill"></div></div>
+  </div>
+  <p id="status" class="status" aria-hidden="true"></p>
+</div>
+<!-- The page: the thesis and the live home's words, coming in once the hall has gone. Its pictures wait in data-src for the loader. -->
 <div id="page" class="page" inert>
 <main>
   <section class="words">
@@ -44,12 +575,12 @@
     <p>You create, you steer, we deliver.</p>
     <ul class="ideas">
       <li>
-        <img src="/assets/room/one-job.svg" alt="" width="440" height="162">
+        <img data-src="/assets/room/one-job.svg" alt="" width="440" height="162">
         <h2>One job each.</h2>
         <p>Like organs in a body.</p>
       </li>
       <li>
-        <img src="/assets/room/briefing.svg" alt="" width="228" height="162">
+        <img data-src="/assets/room/briefing.svg" alt="" width="228" height="162">
         <h2>A briefing first.</h2>
         <p>The right context at the right time.</p>
       </li>
@@ -66,10 +597,547 @@
   </section>
 </main>
 </div>
-<!-- The pointer over the 3D: a wire gyroscope with the mark inside (sightline.js builds it). -->
-<div id="ball" class="ball" aria-hidden="true"></div>
+<!-- script --><script>
+// Sightline round 3: the page layer of the littleorgans.com home prototype.
+// Written by tm/frontend (claude-opus-5-5).
+//
+// What people land on: the live home's logo and door line in their own places and a small flat
+// Kern facing us on a thin line, all drawn from the page itself, before anything is fetched. A beat
+// later the fetches start and he turns and walks left; he paces the line end to end, and at each
+// end he stops, pauses, turns to face us, then walks back. The line fills as the hall's bytes
+// arrive, with one line of words: what is loading, how many bytes of how many, the percent and the
+// time left at the measured speed. Once everything is here, the next time he walks through the
+// centre he stops there, turns to us a moment, then turns and grows into the flat Kern of the
+// opening shot, and the stage (hall.js, window.SightlineStage) plays its turntable. The first scroll
+// or a click sends the hall back and away until it is gone; only then does the page come in. One
+// clock drives this layer, so `window.sightline.tick` can step a capture exactly as it plays.
+//
+// index.html carries this script, its styles and every face and picture first paint needs inline
+// (front-inline.py writes them), so nothing waits on the network before Kern is up.
 
-<script src="sightline.js"></script>
+(function () {
+  'use strict';
+
+  var search = window.location.search;
+  var MANIFEST = 'lib/manifest.json';
+
+  var TITLES = { kern: ['Kern', 'Business manager'], quoin: ['Quoin', 'Marketing'], heft: ['Heft', 'Builder'], ply: ['Ply', 'PR'] };
+
+  var LOADER = {
+    lead: 0.2,       // s: the next file is asked for this long before the current one ends, so the line never idles
+    window: 1000,    // ms of arrival the speed is measured over
+    words: 150,      // ms between updates of the line of words, so they can be read
+    fill: 0.16,      // s: the bar follows the bytes this softly
+    fillMin: 1.4     // of the line per second at the least, so it closes promptly at the end
+  };
+  // His walk. Every time is in ms; the line is WALK.steps steps either side of the centre.
+  var WALK = {
+    beat: 700,         // he faces us at first paint this long, then the fetches start and he sets off
+    step: 560,         // one step
+    turn: 80,          // each of a turn's three drawings (30, 60 and 90 degrees round)
+    endPause: 500,     // he stands at an end, still side on, before he turns to us
+    endFace: 500,      // he faces us at an end, then turns and walks back
+    centrePause: 300,  // the last pass: he stands at the centre before he turns to us
+    centreFace: 600    // he faces us at the centre, then turns into the opening
+  };
+  var HANDOVER = { grow: 1300, fade: 0.3, swap: 0.82 };     // ms he grows; fractions of it: the line goes, he dissolves into the stage's flat Kern
+  var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
+  var TITLE_FADE = 450; // ms
+  var EXIT = { page: 650, rise: 28 };   // once the hall has gone: ms the page takes to come in, px it rises as it does
+
+  var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  var lerp = function (a, b, t) { return a + (b - a) * t; };
+  var smooth = function (t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  var inOut = function (t) { t = clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  var easeOut = function (t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); };
+
+  var root = document.documentElement;
+  var el = {
+    stage: document.getElementById('stage'), loader: document.getElementById('loader'), kern: document.getElementById('kern'),
+    fill: document.getElementById('fill'), status: document.getElementById('status'), titles: document.getElementById('titles'),
+    top: document.getElementById('top'), page: document.getElementById('page')
+  };
+
+  // ── The clock ───────────────────────────────────────────────────────────
+  // ?capture: the clock waits for window.sightline.tick, which steps the stage's clock with it.
+  var clock = { t: 0, last: 0, manual: /[?&]capture\b/.test(search) };
+  // The loader's time: real time, or under ?capture the stepped clock, so a capture made with the
+  // network slowed in step with it shows the speed and time left the load really had.
+  var at = function () { return clock.manual ? clock.t : performance.now(); };
+  var phase = 'load';   // load → handover → show → exit → page
+  var Stage = null;     // window.SightlineStage once its scripts have run
+
+  // ── Bytes ───────────────────────────────────────────────────────────────
+  // Everything this load brings, counted as it arrives: the page itself (Resource Timing, once it
+  // has arrived), the manifest, and every manifest asset (the hall, the giants, the page's faces
+  // and pictures), streamed here and counted by the chunk.
+  var meter = {
+    files: [],          // {url, label, kind, bytes, got, done, data}
+    manifest: null,     // its own file, counted as it streams
+    mine: {},           // absolute URLs this script fetches, kept out of the shell count
+    shell: 0, shellSeen: {},
+    samples: [],        // [time, arrived]
+    cost: [],           // [what, at, ms]: the main thread the stage's scripts and set up took
+    gaps: [],           // [at, ms]: frames the page could not draw on time
+    startedAt: -1, failed: ''
+  };
+
+  function absolute(url) { return new URL(url, document.baseURI).href; }
+
+  function countShell() {
+    var entries = performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource'));
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (meter.mine[e.name] || meter.shellSeen[e.name] || !e.responseEnd || /^(blob|data):/.test(e.name)) continue;
+      if (e.entryType === 'navigation' && !e.encodedBodySize) continue;   // read once the document has its size
+      meter.shellSeen[e.name] = e.encodedBodySize;
+      meter.shell += e.encodedBodySize;
+    }
+  }
+
+  function totals() {
+    countShell();
+    var got = meter.shell, of = meter.shell, label = '';
+    var all = meter.manifest ? [meter.manifest].concat(meter.files) : [];
+    for (var i = 0; i < all.length; i++) {
+      var f = all[i];
+      got += f.got;
+      of += f.bytes;
+      if (!label && !f.done) label = f.label;
+    }
+    var shellDone = document.readyState === 'complete' && document.fonts.status === 'loaded';
+    var ready = meter.files.length > 0 && !label && shellDone;
+    return { got: got, of: of, label: label, ready: ready, planned: meter.files.length > 0 };
+  }
+
+  // One file, read as it streams: each chunk counted the moment it lands.
+  function stream(file, onChunk) {
+    meter.mine[absolute(file.url)] = true;
+    return fetch(file.url).then(function (res) {
+      if (!res.ok) throw new Error(file.url + ': ' + res.status);
+      var reader = res.body.getReader(), parts = [];
+      function read() {
+        return reader.read().then(function (r) {
+          if (r.done) return;
+          parts.push(r.value);
+          file.got += r.value.byteLength;
+          if (onChunk) onChunk();
+          return read();
+        });
+      }
+      return read().then(function () {
+        var out = new Uint8Array(file.got), at = 0;
+        parts.forEach(function (p) { out.set(p, at); at += p.byteLength; });
+        file.done = true;
+        return out.buffer;
+      });
+    });
+  }
+
+  // Bytes per ms over the last LOADER.window of arrival; a pause in arrival keeps the last measure.
+  function speed(now) {
+    var s = meter.samples, b = s[s.length - 1], a = b;
+    for (var k = s.length - 2; k >= 0 && now - s[k][0] <= LOADER.window; k--) a = s[k];
+    if (b && b[0] - a[0] >= 150) meter.speed = (b[1] - a[1]) / (b[0] - a[0]);
+    return meter.speed || 0;
+  }
+
+  // The first fetch of the load, a beat after first paint.
+  function load() {
+    meter.startedAt = clock.t;
+    meter.manifest = { url: MANIFEST, label: 'the hall', bytes: 0, got: 0, done: false };
+    stream(meter.manifest).then(function (buf) {
+      meter.manifest.bytes = meter.manifest.got;
+      var list = JSON.parse(new TextDecoder().decode(buf)).assets;
+      meter.files = list.map(function (a) {
+        return { id: a.id, url: a.url, label: a.label, kind: a.kind, family: a.family, weight: a.weight, bytes: a.bytes, got: 0, done: false };
+      });
+      meter.samples = [];   // the speed is measured on the hall's own bytes, from here
+      next(0);
+    }).catch(fail);
+  }
+
+  // Files are asked for in the manifest's order, each a little before the one ahead ends.
+  var asked = 0;
+  function next(i) {
+    if (i >= meter.files.length || i < asked) return;
+    asked = i + 1;
+    var f = meter.files[i];
+    stream(f, function () {
+      var left = f.bytes - f.got;
+      if (left <= speed(at()) * LOADER.lead * 1000) next(i + 1);
+    }).then(function (buf) {
+      f.data = buf;
+      next(i + 1);
+      adopt();
+    }).catch(fail);
+  }
+
+  // Scripts run in the manifest's order as they arrive; the page's faces and pictures go to the
+  // page as they arrive. The stage starts, and takes its giants, only while Kern stands still: its
+  // set up and first draw hold the main thread for a frame or more, which a step would show.
+  function adopt() {
+    for (var i = 0; i < meter.files.length; i++) {
+      var f = meter.files[i];
+      if (f.kind !== 'script' || f.ran) continue;
+      if (!f.data) return;
+      var s = document.createElement('script'), t0 = performance.now();
+      s.textContent = new TextDecoder().decode(f.data) + '\n//# sourceURL=' + absolute(f.url);
+      document.head.appendChild(s);
+      meter.cost.push(['run ' + f.id, t0, performance.now() - t0]);
+      f.ran = f.given = true;
+      f.data = null;
+    }
+    var still = kern.move && (kern.move.kind === 'stand' || kern.move.kind === 'face') && kern.move.t < 120;
+    if (!Stage && still) {
+      if (!window.SightlineStage) return fail(new Error('the stage scripts ran without window.SightlineStage'));
+      Stage = window.SightlineStage;
+      var t1 = performance.now();
+      Stage.init(el.stage);
+      meter.cost.push(['init', t1, performance.now() - t1]);
+    }
+    meter.files.forEach(function (g) {
+      if (g.kind === 'script' || !g.data || g.given || (g.kind === 'binary' && !(Stage && still))) return;
+      var t2 = performance.now();
+      if (g.kind === 'font') document.fonts.add(new FontFace(g.family, g.data, { weight: String(g.weight) }));
+      else if (g.kind === 'image') picture(g);
+      else Stage.provide(g.id, g.data);
+      meter.cost.push(['provide ' + g.id, t2, performance.now() - t2]);
+      g.given = true;
+      g.data = null;
+    });
+  }
+
+  // The page's pictures wait in data-src for their bytes, so first paint fetches none.
+  function picture(file) {
+    var url = URL.createObjectURL(new Blob([file.data], { type: 'image/svg+xml' }));
+    el.page.querySelectorAll('img[data-src]').forEach(function (img) {
+      if (absolute(img.getAttribute('data-src')) === absolute(file.url)) img.src = url;
+    });
+  }
+
+  function fail(err) {
+    meter.failed = 'Could not load the hall. Reload to try again.';
+    if (window.console) console.error(err);
+  }
+
+  var stageReady = false;
+  window.addEventListener('sightline:stage-ready', function () { stageReady = true; });
+
+  // ── The loader's words and line ─────────────────────────────────────────
+  var view = { fill: 0, wordsAt: -1e9, eta: -1 };
+
+  function size(b, of) {
+    // kB as the network panel counts them (1000 bytes); MB once the whole is a megabyte or more
+    if (of >= 1e6) return (b / 1e6).toFixed(2);
+    return Math.round(b / 1e3).toLocaleString('en-US');
+  }
+
+  function words(t, now) {
+    if (meter.failed) return meter.failed;
+    if (meter.startedAt < 0) return '';
+    if (!t.planned) return 'Loading the hall';
+    var unit = t.of >= 1e6 ? 'MB' : 'KB';
+    var pct = t.ready ? 100 : Math.min(99, Math.floor(t.got / t.of * 100));
+    var parts = [(t.ready ? 'Loaded' : 'Loading ' + (t.label || 'the page')), size(t.got, t.of) + ' of ' + size(t.of, t.of) + ' ' + unit, pct + '%'];
+    if (!t.ready) {
+      var v = speed(now);
+      if (v > 0 && now - meter.samples[0][0] > 300) {
+        var eta = (t.of - t.got) / v / 1000;
+        view.eta = view.eta < 0 ? eta : lerp(view.eta, eta, 0.35);
+        parts.push(view.eta < 0.95 ? 'under a second' : 'about ' + Math.round(view.eta) + ' s');
+      }
+    }
+    return parts.join(' · ');
+  }
+
+  // ── Kern on the line ────────────────────────────────────────────────────
+  // His cut-out drawings (index.html, from front-inline.py): a step in eight, standing side on, and
+  // the turn to us at 30, 60 and 90 degrees. Side on he faces right; walking left he is mirrored
+  // about his hip, which the front view is symmetric about.
+  var kern = (function () {
+    var poses = Array.prototype.slice.call(el.kern.querySelectorAll('path'));
+    var advance = el.kern.getAttribute('data-advance').split(',').map(Number);
+    var turn = el.kern.getAttribute('data-turn').split(',').map(Number);
+    return {
+      poses: poses, advance: advance, frames: advance.length,
+      stand: +el.kern.getAttribute('data-stand'), turn: turn, front: turn[turn.length - 1],
+      hip: +el.kern.getAttribute('data-hip'), step: +el.kern.getAttribute('data-step'), h: el.kern.viewBox.baseVal.height,
+      steps: parseFloat(getComputedStyle(root).getPropertyValue('--steps')) || 3,
+      pose: +el.kern.getAttribute('data-first'), facing: 1, where: 0, x: 0, scale: 1,
+      queue: [], move: null
+    };
+  })();
+
+  function measureKern() {
+    el.kern.style.transform = 'none';
+    kern.scale = el.kern.getBoundingClientRect().height / kern.h;
+  }
+
+  function show(pose) {
+    if (pose === kern.pose) return;
+    kern.poses[kern.pose].setAttribute('hidden', '');
+    kern.poses[pose].removeAttribute('hidden');
+    kern.pose = pose;
+  }
+
+  function drawKern() {
+    el.kern.style.transform = 'translateX(' + kern.x.toFixed(2) + 'px)' + (kern.facing < 0 ? ' scaleX(-1)' : '');
+  }
+
+  // His moves, each a few ms long: face (front, held), stand (side on, held), toFront (the turn to
+  // us), toSide (the turn from us to a side), step (one step on the way he faces), go (the fetches
+  // start), reveal (the handover).
+  var MOVES = {
+    face: function (m) { show(kern.front); return m.ms; },
+    stand: function (m) { show(kern.stand); return m.ms; },
+    toFront: function (m, t) { show(kern.turn[Math.min(kern.turn.length - 1, Math.floor(t / WALK.turn))]); return WALK.turn * kern.turn.length; },
+    toSide: function (m, t) {
+      kern.facing = m.dir;
+      var back = [kern.stand].concat(kern.turn.slice(0, -1)).reverse();   // 60, 30, side on
+      show(back[Math.min(back.length - 1, Math.floor(t / WALK.turn))]);
+      return WALK.turn * back.length;
+    },
+    step: function (m, t) {
+      var k = Math.min(kern.frames - 1, Math.floor(t / WALK.step * kern.frames));
+      show(k);
+      kern.x = (kern.where * kern.step + kern.facing * kern.advance[k]) * kern.scale;
+      return WALK.step;
+    },
+    go: function () { load(); return 0; },
+    reveal: function () { begin(clock.t); return 0; }
+  };
+
+  // What he does after each move.
+  function plan(done) {
+    if (done.kind === 'step') {
+      kern.where += kern.facing;
+      kern.x = kern.where * kern.step * kern.scale;
+      show(kern.stand);
+      if (kern.where === 0 && loaded()) {
+        return [{ kind: 'stand', ms: WALK.centrePause }, { kind: 'toFront' }, { kind: 'face', ms: WALK.centreFace }, { kind: 'toSide', dir: 1 }, { kind: 'reveal' }];
+      }
+      if (Math.abs(kern.where) >= kern.steps) {
+        return [{ kind: 'stand', ms: WALK.endPause }, { kind: 'toFront' }, { kind: 'face', ms: WALK.endFace }, { kind: 'toSide', dir: -kern.facing }, { kind: 'step' }];
+      }
+      return [{ kind: 'step' }];
+    }
+    return [];
+  }
+
+  // Once every byte is here and counted, with the opening shot drawn.
+  function loaded() { return view.ready && view.fill === 1 && stageReady; }
+
+  // Moves run back to back on the clock: what one overruns by starts the next.
+  function walk(dt) {
+    var spare = dt;
+    while (kern.move && phase === 'load') {
+      var m = kern.move;
+      m.t += spare;
+      var ms = MOVES[m.kind](m, m.t);
+      if (m.t < ms) break;
+      spare = m.t - ms;
+      kern.queue = kern.queue.concat(plan(m));
+      kern.move = kern.queue.shift() || null;
+      if (kern.move) kern.move.t = 0;
+    }
+    if (phase === 'load') drawKern();
+  }
+
+  // ── The handover: he grows into the flat Kern of the opening shot ───────
+  var hand = { at: -1, from: null, to: null };
+
+  function begin(now) {
+    phase = 'handover';
+    hand.at = now;
+    var ink = kern.poses[kern.stand].getBoundingClientRect();
+    var to = Stage.kernRect(), toLeft = to.left != null ? to.left : to.x, toTop = to.top != null ? to.top : to.y;
+    hand.from = { x: ink.left + ink.width / 2, y: ink.bottom, h: ink.height };
+    hand.to = { x: toLeft + to.width / 2, y: toTop + to.height, h: to.height };
+    // he leaves the walk's box for the window's, at the same place and size
+    var box = el.kern.getBoundingClientRect();
+    hand.offset = { x: box.left - hand.from.x, y: box.bottom - hand.from.y, w: box.width / ink.height, h: box.height / ink.height };
+    el.kern.style.transform = 'none';
+    el.kern.style.position = 'fixed';
+    el.kern.style.left = el.kern.style.bottom = '0px';
+    el.kern.style.transformOrigin = '0 100%';
+  }
+
+  function handover(now) {
+    var t = (now - hand.at) / HANDOVER.grow, e = inOut(t);
+    var x = lerp(hand.from.x, hand.to.x, e), y = lerp(hand.from.y, hand.to.y, e), h = lerp(hand.from.h, hand.to.h, e);
+    var k = h / hand.from.h;
+    var left = x + hand.offset.x * k, bottom = y + hand.offset.y * k;
+    el.kern.style.height = (hand.offset.h * h).toFixed(2) + 'px';
+    el.kern.style.transform = 'translate(' + left.toFixed(2) + 'px,' + (bottom - window.innerHeight).toFixed(2) + 'px)';
+    var rest = 1 - smooth(t / HANDOVER.fade);
+    el.fill.parentNode.style.opacity = rest.toFixed(3);
+    el.status.style.opacity = rest.toFixed(3);
+    var up = smooth((t - HANDOVER.swap) / (1 - HANDOVER.swap));
+    el.stage.style.opacity = up.toFixed(3);
+    el.kern.style.opacity = (1 - up).toFixed(3);
+    if (t >= 1) {
+      el.loader.hidden = true;
+      el.stage.style.opacity = '1';
+      phase = 'show';
+      root.classList.add('is-show');
+      hand.played = now;
+      Stage.play();
+    }
+  }
+
+  // ── The titles: the giant facing us ─────────────────────────────────────
+  var titles = {}, facing = '';
+  Object.keys(TITLES).forEach(function (id) {
+    var d = document.createElement('div');
+    d.className = 'title';
+    d.innerHTML = '<p class="title-name"></p><p class="title-role"></p>';
+    d.firstChild.textContent = TITLES[id][0];
+    d.lastChild.textContent = TITLES[id][1];
+    el.titles.appendChild(d);
+    titles[id] = { node: d, v: 0 };
+  });
+  window.addEventListener('sightline:giant', function (e) {
+    facing = String(e.detail && e.detail.name || '').toLowerCase();
+    var t = titles[facing];
+    if (t && Stage && Stage.colours) t.node.style.setProperty('--hue', Stage.colours[facing]);
+  });
+
+  function fadeTitles(dt) {
+    Object.keys(titles).forEach(function (id) {
+      var t = titles[id], want = phase === 'show' && root.classList.contains('on-room') && id === facing ? 1 : 0;
+      t.v = clamp(t.v + (want ? 1 : -1.6) * dt / TITLE_FADE, 0, 1);
+      var e = smooth(t.v);
+      t.node.style.opacity = e.toFixed(3);
+      t.node.style.transform = 'translateY(' + ((1 - e) * 10).toFixed(1) + 'px)';
+    });
+  }
+
+  // ── The exit, in two steps: the hall goes back and away; then the page comes in ──
+  var out = { at: -1, ms: 1100, gone: -1 };
+
+  function leave() {
+    if (phase !== 'show') return;
+    phase = 'exit';
+    out.at = clock.t;
+    out.ms = Stage.exitMs || out.ms;
+    root.classList.remove('is-show');
+    root.classList.remove('on-room');
+    Promise.resolve(Stage.exit()).then(function () { out.gone = clock.t; });
+  }
+
+  function away(now) {
+    // the header goes back to ink as the paper comes in round the receding hall (turntable.js FALL)
+    var f = (now - out.at) / out.ms;
+    el.top.style.setProperty('--room', (1 - smooth((f - 0.22) / 0.3)).toFixed(3));
+    if (out.gone < 0) return;
+    var e = easeOut((now - out.gone) / EXIT.page);
+    el.page.style.opacity = e.toFixed(3);
+    el.page.style.transform = 'translateY(' + ((1 - e) * EXIT.rise).toFixed(2) + 'px)';
+    if (e >= 1) {
+      phase = 'page';
+      el.page.style.opacity = el.page.style.transform = '';
+      el.top.style.removeProperty('--room');
+      el.page.inert = false;
+      root.classList.add('is-page');
+    }
+  }
+
+  window.addEventListener('wheel', function (e) {
+    if (phase === 'page') return;
+    e.preventDefault();
+    leave();
+  }, { passive: false });
+  el.stage.addEventListener('click', leave);
+  window.addEventListener('keydown', function (e) {
+    if (phase === 'page' || e.target !== document.body) return;
+    if (['ArrowDown', 'PageDown', 'End', ' ', 'Spacebar'].indexOf(e.key) < 0) return;
+    e.preventDefault();
+    leave();
+  });
+
+  // ── One frame ───────────────────────────────────────────────────────────
+  function tick(dt) {
+    clock.t += dt;
+    var now = clock.t;
+    if (phase === 'load') loading(dt);
+    if (phase === 'handover') handover(now);
+    if (phase === 'show' && !root.classList.contains('on-room') && now - hand.played >= ROOM_AT) root.classList.add('on-room');
+    if (phase === 'exit') away(now);
+    fadeTitles(dt);
+  }
+
+  function loading(dt) {
+    var real = at();
+    if (meter.startedAt >= 0) {
+      var t = totals();
+      var s = meter.samples;
+      if (!s.length || s[s.length - 1][1] !== t.got) s.push([real, t.got]);
+      while (s.length > 2 && real - s[1][0] > LOADER.window * 2) s.shift();
+
+      var want = t.planned && t.of ? (t.ready ? 1 : t.got / t.of) : 0;
+      var gap = want - view.fill, sec = dt / 1000;
+      view.fill += Math.sign(gap) * Math.min(Math.abs(gap), Math.max(Math.abs(gap) * (1 - Math.exp(-sec / LOADER.fill)), sec * LOADER.fillMin));
+      view.ready = t.ready;
+      el.fill.style.transform = 'scaleX(' + view.fill.toFixed(4) + ')';
+      el.fill.parentNode.setAttribute('aria-valuenow', String(t.ready ? 100 : Math.floor(want * 100)));
+      if (clock.t - view.wordsAt >= LOADER.words || t.ready) {
+        var w = words(t, real);
+        if (el.status.textContent !== w) el.status.textContent = w;
+        view.wordsAt = clock.t;
+      }
+    }
+    if (meter.files.length) adopt();
+    walk(dt);
+  }
+
+  function frame(ts) {
+    window.requestAnimationFrame(frame);
+    if (clock.manual) { clock.last = ts; return; }
+    if (ts - clock.last > 120 && meter.gaps.length < 40) meter.gaps.push([Math.round(clock.last), Math.round(ts - clock.last)]);
+    var dt = clamp(ts - clock.last, 0, 100);
+    clock.last = ts;
+    tick(dt);
+  }
+
+  // For captures: own the clock and step it (the stage's with it), read the state.
+  window.sightline = {
+    capture: function (on) { clock.manual = on !== false; },
+    tick: function (dt, times) {
+      for (var i = 0; i < (times || 1); i++) {
+        if (Stage && Stage.tick) Stage.tick(dt);
+        tick(dt);
+      }
+      return clock.t;
+    },
+    exit: leave,
+    state: function () {
+      var t = totals();
+      return {
+        time: clock.t, phase: phase, got: t.got, of: t.of, ready: t.ready, label: t.label, words: el.status.textContent,
+        shell: meter.shell, manifest: meter.manifest && meter.manifest.got, startedAt: meter.startedAt, cost: meter.cost, gaps: meter.gaps,
+        files: meter.files.map(function (f) { return { id: f.id, bytes: f.bytes, got: f.got, done: f.done }; }),
+        stageReady: stageReady, facing: facing,
+        kern: { move: kern.move && kern.move.kind, where: kern.where, facing: kern.facing, pose: kern.pose, x: kern.x },
+        header: ['.logo', '.line'].map(function (s) {
+          var r = el.top.querySelector(s).getBoundingClientRect();
+          return [r.left, r.top, r.width, r.height].map(function (v) { return Math.round(v * 100) / 100; });
+        })
+      };
+    }
+  };
+
+  // ── Start: he faces us at first paint; a beat later the fetches start and he sets off left ──
+  measureKern();
+  kern.queue = [{ kind: 'go' }, { kind: 'toSide', dir: -1 }, { kind: 'step' }];
+  kern.move = { kind: 'face', ms: WALK.beat, t: 0 };
+  show(kern.front);
+  drawKern();
+  clock.last = performance.now();
+  window.requestAnimationFrame(frame);
+  window.addEventListener('resize', function () { if (phase === 'load') { measureKern(); kern.x = kern.where * kern.step * kern.scale; drawKern(); } });
+})();
+</script><!-- /script -->
 <script>
 // The live home's "Talk to my agent" disclosure, as index.html has it.
 (() => {
