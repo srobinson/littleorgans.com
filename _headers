@@ -1,0 +1,42 @@
+# Cloudflare Pages response headers (build.sh copies this file into dist/).
+# The year long rules are exactly the files tools/assets.py versions (its VERSIONED_KINDS writes
+# them): each is named by the site with ?v=<its content hash>, so a changed file is a new URL.
+# Everything else under /assets/ (the share card, the font and three.js licences) and the favicon
+# and apple-touch-icon keep Pages' default, as they keep fixed URLs. Pages, writing and the home
+# revalidate on every load, so a deploy shows at once. The Link lines are the writing pages' first
+# requests; Pages sends them as Early Hints (the home needs nothing from the network for its first
+# paint). Versions here are stamped too. The agent paths are served by a separate Worker and never
+# reach these rules.
+
+# immutable
+/assets/fonts/:name.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/assets/logo/:name.svg
+  Cache-Control: public, max-age=31536000, immutable
+/assets/room/:name.svg
+  Cache-Control: public, max-age=31536000, immutable
+/assets/sightline/:name.js
+  Cache-Control: public, max-age=31536000, immutable
+/assets/sightline/:name.json
+  Cache-Control: public, max-age=31536000, immutable
+/assets/sightline/:name.bin
+  Cache-Control: public, max-age=31536000, immutable
+/assets/:name.min.css
+  Cache-Control: public, max-age=31536000, immutable
+# /immutable
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/writing/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/writing/
+  Link: </assets/writing.min.css?v=985a7c7a>; rel=preload; as=style
+  Link: </assets/fonts/BarlowSemiCondensed-SemiBold.woff2?v=11049eae>; rel=preload; as=font; type="font/woff2"; crossorigin
+  Link: </assets/fonts/Barlow-Medium.woff2?v=7fbd8a6d>; rel=preload; as=font; type="font/woff2"; crossorigin
+
+/writing/where-ai-work-is-going/
+  Link: </assets/writing.min.css?v=985a7c7a>; rel=preload; as=style
+  Link: </assets/fonts/BarlowSemiCondensed-SemiBold.woff2?v=11049eae>; rel=preload; as=font; type="font/woff2"; crossorigin
+  Link: </assets/fonts/Barlow-Regular.woff2?v=927e9106>; rel=preload; as=font; type="font/woff2"; crossorigin

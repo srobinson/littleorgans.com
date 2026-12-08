@@ -1,0 +1,300 @@
+/* Sightline round 3: the page layer. The loader, the header that never moves, the titles and the
+   page coming in. Written by tm/frontend (claude-opus-5-5). index.html carries it inline
+   (front-inline.py), so first paint waits on nothing. */
+html {
+  scrollbar-width: none;
+  --kern-h: 29svh;   /* the loader's Kern */
+  --steps: 3;        /* steps from the centre to either end of the line (sightline.js reads it; .walk is wide enough for them) */
+}
+
+/* Until the page has come in, the window holds still: the stage, the loader and the header fill it. */
+html:not(.is-page) {
+  overflow: hidden;
+}
+
+/* ---------- The stage: hall.js's canvas, behind everything, shown once the loader hands over ---------- */
+.stage {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+html.is-page .stage {
+  visibility: hidden;
+}
+
+/* ---------- The header: the live home's logo and door line, where its first view puts them ---------- */
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.top .room {
+  width: min(100%, 160svh);
+  margin-inline: auto;
+  container-type: inline-size;
+}
+
+.top .logo,
+.top .door {
+  pointer-events: auto;
+}
+
+/* The logo files' two fills only: Lilo black on the paper, the white logo once the room is behind;
+   they swap at once, never through grey (sightline.js). */
+.top .logo g {
+  fill: #16140f;
+}
+
+.top .door {
+  color: var(--ink);
+}
+
+html.on-room .top .logo g {
+  fill: #fff;
+}
+
+html.on-room .top .door {
+  color: var(--paper);
+}
+
+/* The door line in its own face, cut to its letters (index.html), then the site's. */
+.top .line {
+  font-family: "Lilo Door", "Barlow Semi Condensed", sans-serif;
+}
+
+/* ---------- Skip intro: bottom centre, quiet, in the door line's face, the header's two colours ---------- */
+.skip {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: .3em;
+  min-height: 44px;
+  padding-inline: 8px;
+  color: var(--ink);
+  font: 600 1.0625rem / 1 "Lilo Door", "Barlow Semi Condensed", sans-serif;
+  letter-spacing: -.005em;
+  text-decoration: underline 1px;
+  text-underline-offset: .22em;
+}
+
+.skip svg {
+  width: .75em;
+  height: .75em;
+  flex: none;
+}
+
+html.on-room .skip {
+  color: var(--paper);
+}
+
+html.on-room .skip:focus-visible {
+  outline-color: var(--paper);
+}
+
+html.is-page .skip {
+  visibility: hidden;
+}
+
+/* A calm start (index.html's head sets it): the page from first paint, no loader, no hall
+   (sightline.js fetches neither). */
+html.is-calm .loader,
+html.is-calm .skip,
+html.is-calm .stage,
+html.is-calm .curtain,
+html.is-calm .titles {
+  display: none;
+}
+
+html.is-calm .page {
+  opacity: 1;
+}
+
+/* ---------- The curtain: at the hand over two panels of pure black close over the loader from
+   left and right (sightline.js clips each to its side). Each carries a copy of the header and the
+   skip link in the room's white, so the words turn white where an edge passes them; over the real
+   ones, which clicks reach through it. ---------- */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.curtain .panel {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  clip-path: inset(0 100% 0 0);
+}
+
+/* the copy in the panel's own box, which is the window's */
+.curtain .skip {
+  position: absolute;
+}
+
+.curtain .top .logo g {
+  fill: #fff;
+}
+
+.curtain .top .door,
+.curtain .skip {
+  color: var(--paper);
+}
+
+/* ---------- The loader ---------- */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+}
+
+/* Gone once the stage has taken over from his drawing (sightline.js handover): the display above
+   would otherwise outrank the hidden attribute. */
+.loader[hidden] {
+  display: none;
+}
+
+.walk {
+  position: relative;
+  width: calc(var(--kern-h) * 1.6);
+  height: var(--kern-h);
+}
+
+/* He stands with his hip on the centre of the line, facing us; sightline.js walks him from there
+   and mirrors him about his hip. --hip and --tall are his box's units (front-inline.py). */
+.kern {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--hip) * var(--kern-h) / var(--tall));
+  transform-origin: calc(var(--hip) * var(--kern-h) / var(--tall)) 100%;
+  height: var(--kern-h);
+  width: auto;
+  overflow: visible;
+  fill: var(--ink);
+}
+
+/* One thin line under his feet, filling with the bytes. */
+.track {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 2px;
+  background: color-mix(in srgb, var(--ink) 16%, var(--paper));
+}
+
+.fill {
+  height: 100%;
+  background: var(--ink);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.status {
+  min-height: 1.4em;
+  margin-block-start: 22px;
+  color: color-mix(in srgb, var(--ink) 72%, var(--paper));
+  font: 500 0.9375rem / 1.4 "Lilo Status", Barlow, sans-serif; /* its letters inline (index.html), so it never reflows */
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+}
+
+/* ---------- The titles: the giant facing us, on the logo's left edge, low in the room ---------- */
+.titles {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.titles .room {
+  width: min(100%, 160svh);
+  height: 100%;
+  margin-inline: auto;
+  container-type: size;
+}
+
+.title {
+  position: absolute;
+  left: var(--edge);
+  bottom: 8.333cqw;
+  color: var(--paper);
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+/* His light, one short rule over the name. */
+.title::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 3px;
+  margin-block-end: 14px;
+  background: var(--hue);
+}
+
+.title-name {
+  font: 600 3.4rem / 1 "Barlow Semi Condensed", sans-serif;
+  letter-spacing: -0.005em;
+}
+
+.title-role {
+  margin-block-start: 10px;
+  font: 500 1.125rem / 1.3 Barlow, sans-serif;
+}
+
+/* ---------- The page: the thesis and the live home's words, coming in once the hall has gone ---------- */
+.page {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  background: var(--paper);
+  opacity: 0;
+}
+
+html.is-page .page {
+  opacity: 1;
+}
+
+/* The words begin under the header, on its left edge. */
+.page .words {
+  padding-block-start: 20cqw;
+}
+
+/* ---------- Portrait phones and tall screens (site.css's query): the header stacks the door line
+   under the logo, so it takes its own place in the flow and the words follow it at their own step
+   (site.css .words). Its room is only as tall as the logo and the door line: no picture here. ---------- */
+@media (max-width: 679px) and (max-aspect-ratio: 1 / 1), (max-aspect-ratio: 4 / 5) {
+  html {
+    --kern-h: min(29svh, (100vw - 48px) / 1.6);   /* the loader's line clears both edges by 24px (.walk) */
+  }
+
+  .top {
+    position: relative;
+  }
+
+  .top .room {
+    min-height: 0;
+  }
+
+  .page .words {
+    padding-block-start: 48px;
+  }
+}
+
+/* His poses: one shown at a time (sightline.js). */
+.kern path[hidden] {
+  display: none;
+}

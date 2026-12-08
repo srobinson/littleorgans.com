@@ -1,0 +1,80 @@
+{
+  "assets": [
+    {
+      "id": "three",
+      "label": "the hall",
+      "url": "/assets/sightline/stage.min.js?v=9e95cce3",
+      "bytes": 429068,
+      "kind": "script"
+    },
+    {
+      "id": "kern",
+      "label": "Kern",
+      "url": "/assets/sightline/kern.bin?v=1df6af44",
+      "bytes": 21888,
+      "kind": "binary"
+    },
+    {
+      "id": "quoin",
+      "label": "Quoin",
+      "url": "/assets/sightline/quoin.bin?v=c98375fa",
+      "bytes": 31611,
+      "kind": "binary"
+    },
+    {
+      "id": "heft",
+      "label": "Heft",
+      "url": "/assets/sightline/heft.bin?v=1b51a1ba",
+      "bytes": 35092,
+      "kind": "binary"
+    },
+    {
+      "id": "ply",
+      "label": "Ply",
+      "url": "/assets/sightline/ply.bin?v=6a88aa73",
+      "bytes": 25962,
+      "kind": "binary"
+    },
+    {
+      "id": "barlow-500",
+      "label": "the page",
+      "url": "/assets/fonts/Barlow-Medium.woff2?v=7fbd8a6d",
+      "bytes": 18680,
+      "kind": "font",
+      "family": "Barlow",
+      "weight": 500
+    },
+    {
+      "id": "barlow-400",
+      "label": "the page",
+      "url": "/assets/fonts/Barlow-Regular.woff2?v=927e9106",
+      "bytes": 18908,
+      "kind": "font",
+      "family": "Barlow",
+      "weight": 400
+    },
+    {
+      "id": "barlow-sc-600",
+      "label": "the page",
+      "url": "/assets/fonts/BarlowSemiCondensed-SemiBold.woff2?v=11049eae",
+      "bytes": 19620,
+      "kind": "font",
+      "family": "Barlow Semi Condensed",
+      "weight": 600
+    },
+    {
+      "id": "one-job",
+      "label": "the page",
+      "url": "/assets/room/one-job.svg?v=4847b4a1",
+      "bytes": 3128,
+      "kind": "image"
+    },
+    {
+      "id": "briefing",
+      "label": "the page",
+      "url": "/assets/room/briefing.svg?v=c89e3459",
+      "bytes": 1192,
+      "kind": "image"
+    }
+  ]
+}
