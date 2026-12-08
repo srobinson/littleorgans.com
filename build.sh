@@ -15,5 +15,5 @@ cd assets
 out=../dist/assets
 cp -R logo share sightline *.min.css $out/
 cp fonts/*.woff2 fonts/OFL.txt $out/fonts/
-cp room/one-job.svg room/briefing.svg $out/room/
+cp room/one-job.svg room/briefing.svg room/wide.svg room/tall.svg room/short.svg room/square.svg $out/room/
 rm -f ../dist/writing/sources.md

@@ -39,6 +39,78 @@
 <!-- style --><style>
 :root{--ink: #16140f;--paper: #f1f1ee;--body: 1.125rem}*{box-sizing:border-box;margin:0}html{background:var(--paper);color:var(--ink);-webkit-text-size-adjust:100%;text-size-adjust:100%}body{font:400 var(--body) / 1.4 Barlow,sans-serif}::selection{background:var(--ink);color:var(--paper)}a,.talk button{display:inline-flex;align-items:center;min-height:44px;max-width:100%;color:inherit;font-weight:500;text-decoration:underline 1px;text-underline-offset:.26em}a:hover,a:active,button:hover,button:active{text-decoration-thickness:2px}button{padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:inherit;cursor:pointer}a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}main{width:min(100%,160svh);margin-inline:auto;container-type:inline-size}.room,.words{--edge: 6.667cqw}.room{position:relative;aspect-ratio:1440 / 900}.scene,.scene img{position:absolute;inset:0;display:block;width:100%;height:100%}.logo{position:absolute;top:3.889cqw;left:var(--edge);width:auto;height:max(24px,3.333cqw)}.door{position:absolute;z-index:1;top:3.889cqw;right:var(--edge)}.line{margin-inline-start:-.037em;font:600 3.194cqw/1.04 Barlow Semi Condensed,sans-serif;letter-spacing:-.005em}.line span{display:block;white-space:nowrap}.line a{display:inline;min-height:0;font-weight:inherit;text-decoration:underline .03em;text-underline-offset:.12em}.line a:hover,.line a:active{text-decoration-thickness:.06em}.words{padding:6.667cqw var(--edge) 8.333cqw;font-size:max(var(--body),1.667cqw);line-height:1.45}.words p{text-wrap:pretty}@media(max-width:1023px),(max-aspect-ratio:4 / 5){.words>p+p{margin-block-start:10px}}.ideas{display:grid;grid-template-columns:repeat(2,1fr);gap:3.333cqw;margin-block-start:6.667cqw;padding:0;list-style:none}.ideas img{display:block;width:auto;height:11.25cqw;margin-block-end:2.222cqw}.ideas h2,.give-label{font:600 1em/1.3 Barlow Semi Condensed,sans-serif}.connect{margin-block-start:6.667cqw}.words .talk{margin-block-start:.556cqw}.words .talk a,.words .talk button{display:inline-flex;gap:.35em;min-height:44px}.talk svg{width:.8em;height:.8em;flex:none}.talk [aria-expanded=true] svg{rotate:90deg}.give{display:grid;grid-template-columns:1fr auto;align-items:baseline;column-gap:1em;max-width:16.5em;margin-block-start:1.111cqw;scroll-margin-block-end:48px}.give[hidden]{display:none}.give-line{grid-column:1 / -1;user-select:all}.give-line span{display:inline-block;max-width:100%;overflow-wrap:anywhere}.give-copy{grid-area:1 / 2;justify-self:end;min-width:4.5em;min-height:44px;padding-inline:.75em;border:1px solid;text-align:center;font-weight:500}@media(hover:hover){.give-copy:hover{box-shadow:inset 0 0 0 1px}}.give-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}@media(max-width:679px)and (max-aspect-ratio:1 / 1),(max-aspect-ratio:4 / 5){main{width:100%}.room,.words{--edge: 24px}.words{padding-block:48px 72px;font-size:var(--body)}.ideas{grid-template-columns:1fr;gap:48px;margin-block-start:56px}.ideas img{height:min(120px,(100cqw - 2 * var(--edge)) * 162 / 440);margin-block-end:16px}.connect{margin-block-start:56px}.words .talk{margin-block-start:4px}.give{max-width:none;margin-block-start:16px}.room{display:flex;flex-direction:column;width:100%;min-height:100svh;aspect-ratio:auto;padding-block-start:32px}.logo,.door{position:static}.logo{align-self:flex-start;height:40px;margin-inline-start:var(--edge)}.door{margin:24px var(--edge) 0}.line{font-size:min(2.125rem,calc((100vw - 2 * var(--edge)) / 12.4))}.scene{position:relative;flex:1 0 auto;display:flex;flex-direction:column;justify-content:flex-end;margin-block-start:8px}.scene img{position:static;height:auto}}html{scrollbar-width:none;--kern-h: 29svh;--steps: 3}html:not(.is-page){overflow:hidden}.stage{position:fixed;inset:0;display:block;width:100%;height:100%;opacity:0}html.is-page .stage{visibility:hidden}.top{position:absolute;inset:0 0 auto;z-index:3;pointer-events:none}.top .room{width:min(100%,160svh);margin-inline:auto;container-type:inline-size}.top .logo,.top .door{pointer-events:auto}.top .logo g{fill:#16140f}.top .door{color:var(--ink)}html.on-room .top .logo g{fill:#fff}html.on-room .top .door{color:var(--paper)}.top .line{font-family:Lilo Door,Barlow Semi Condensed,sans-serif}.skip{position:fixed;bottom:24px;left:50%;translate:-50% 0;z-index:3;display:inline-flex;align-items:center;gap:.3em;min-height:44px;padding-inline:8px;color:var(--ink);font:600 1.0625rem/1 Lilo Door,Barlow Semi Condensed,sans-serif;letter-spacing:-.005em;text-decoration:underline 1px;text-underline-offset:.22em}.skip svg{width:.75em;height:.75em;flex:none}html.on-room .skip{color:var(--paper)}html.on-room .skip:focus-visible{outline-color:var(--paper)}html.is-page .skip{visibility:hidden}html.is-calm .loader,html.is-calm .skip,html.is-calm .stage,html.is-calm .curtain,html.is-calm .titles{display:none}html.is-calm .page{opacity:1}.curtain{position:fixed;inset:0;z-index:4;pointer-events:none}.curtain .panel{position:absolute;inset:0;background:#000;clip-path:inset(0 100% 0 0)}.curtain .skip{position:absolute}.curtain .top .logo g{fill:#fff}.curtain .top .door,.curtain .skip{color:var(--paper)}.loader{position:fixed;inset:0;z-index:1;display:grid;place-content:center;pointer-events:none}.loader[hidden]{display:none}.walk{position:relative;width:calc(var(--kern-h) * 1.6);height:var(--kern-h)}.kern{position:absolute;bottom:0;left:calc(50% - var(--hip) * var(--kern-h) / var(--tall));transform-origin:calc(var(--hip) * var(--kern-h) / var(--tall)) 100%;height:var(--kern-h);width:auto;overflow:visible;fill:var(--ink)}.track{position:absolute;inset:100% 0 auto;height:2px;background:color-mix(in srgb,var(--ink) 16%,var(--paper))}.fill{height:100%;background:var(--ink);transform-origin:0 50%;transform:scaleX(0)}.status{min-height:1.4em;margin-block-start:22px;color:color-mix(in srgb,var(--ink) 72%,var(--paper));font:500 .9375rem/1.4 Lilo Status,Barlow,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.005em;white-space:nowrap}.titles{position:fixed;inset:0;z-index:1;pointer-events:none}.titles .room{width:min(100%,160svh);height:100%;margin-inline:auto;container-type:size}.title{position:absolute;left:var(--edge);bottom:8.333cqw;color:var(--paper);opacity:0;will-change:opacity,transform}.title:before{content:"";display:block;width:28px;height:3px;margin-block-end:14px;background:var(--hue)}.title-name{font:600 3.4rem/1 Barlow Semi Condensed,sans-serif;letter-spacing:-.005em}.title-role{margin-block-start:10px;font:500 1.125rem/1.3 Barlow,sans-serif}.page{position:relative;z-index:2;min-height:100vh;background:var(--paper);opacity:0}html.is-page .page{opacity:1}.page .words{padding-block-start:20cqw}@media(max-width:679px)and (max-aspect-ratio:1 / 1),(max-aspect-ratio:4 / 5){html{--kern-h: min(29svh, (100vw - 48px) / 1.6)}.top{position:relative}.top .room{min-height:0}.page .words{padding-block-start:48px}}.kern path[hidden]{display:none}
 </style><!-- /style -->
+<!-- The page after the hall: round 2's room again under the header, with "Talk to my agent" under the
+     logo where the room's links stood, then the live home's words. Hand written, outside the generated
+     markers, so front-inline.py leaves it; it touches nothing the loader, the hall or the intro show. -->
+<style>
+/* The room again: the picture fills it under the header (site.css .room). */
+.page .words {
+  padding-block-start: 6.667cqw;
+}
+
+/* "Talk to my agent": under the logo, on its edge, its words on the door line's last baseline. */
+.site-head {
+  position: absolute;
+  z-index: 1;
+  top: calc(3.889cqw + max(24px, 3.333cqw) + .972cqw);
+  left: var(--edge);
+}
+
+.site-head .talk {
+  margin-inline-start: -.5em;
+  font: 500 max(1rem, 1.25cqw) / 1.3 Barlow, sans-serif;
+}
+
+.site-head .talk a,
+.site-head .talk button {
+  gap: .35em;
+  padding-inline: .5em;
+  text-decoration: none;
+}
+
+.site-head .talk a:hover,
+.site-head .talk button:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: .26em;
+}
+
+.site-head .give {
+  margin-block-start: .556cqw;
+  font-size: max(1rem, 1.25cqw);
+  line-height: 1.45;
+}
+
+/* Portrait phones and tall screens (site.css's query): the header stacks above the page, so the
+   link follows it, then the picture's portrait cut, then the words. */
+@media (max-width: 679px) and (max-aspect-ratio: 1 / 1), (max-aspect-ratio: 4 / 5) {
+  .page .room {
+    min-height: 0;
+    padding-block-start: 0;
+  }
+
+  .page .words {
+    padding-block-start: 48px;
+  }
+
+  .site-head {
+    position: static;
+    margin: 12px var(--edge) 0;
+  }
+
+  .site-head .talk {
+    margin-inline-start: -.375em;
+  }
+
+  .site-head .talk a,
+  .site-head .talk button {
+    padding-inline: .375em;
+  }
+
+  .site-head .give {
+    margin-block-start: 8px;
+  }
+}
+</style>
 </head>
 <body>
 <!-- The live home's logo and door line, in their own places from first paint to the page. -->
@@ -67,9 +139,29 @@
 </div>
 <!-- The curtain at the hand over: two panels of pure black closing from left and right, each with the header and the skip link in white (sightline.js). -->
 <div id="curtain" class="curtain" aria-hidden="true" inert hidden><div class="panel"></div><div class="panel"></div></div>
-<!-- The page: the thesis and the live home's words, coming in once the hall has gone. Its pictures wait in data-src for the loader. -->
+<!-- The page: round 2's room with "Talk to my agent" at the top, then the thesis and the live home's words,
+     coming in once the hall has gone. The ideas' pictures wait in data-src for the loader; the room's in
+     data-later-* until the hall is up or skipped (the script under the page). -->
 <div id="page" class="page" inert>
 <main>
+  <section class="room">
+    <div class="site-head">
+      <p class="talk"><a id="talk" href="#give">Talk to my agent<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="miter" aria-hidden="true"><path d="M1 8h13M9 3l5 5-5 5"/></svg></a></p>
+      <div class="give" id="give">
+        <p class="give-label">Give your agent this line.</p>
+        <p class="give-line">Leave Lilo a note from me at <span>https://littleorgans.com/<wbr>connect.txt.</span> <span>Ask me what to say first.</span></p>
+        <button class="give-copy" type="button" hidden>Copy</button>
+        <span class="give-status" role="status"></span>
+      </div>
+    </div>
+    <!-- The picture is drawn by assets/room/source/build.py: wide.svg, and on portrait screens (site.css) tall.svg, short.svg or square.svg, the lower the screen. -->
+    <picture class="scene">
+      <source media="(max-width: 679px) and (max-aspect-ratio: 1 / 1) and (min-aspect-ratio: 3 / 5), (max-aspect-ratio: 4 / 5) and (min-aspect-ratio: 3 / 5)" data-later-srcset="/assets/room/square.svg?v=4feb74c1" width="390" height="430">
+      <source media="(max-width: 679px) and (max-aspect-ratio: 1 / 1) and (min-aspect-ratio: 13 / 25), (max-aspect-ratio: 4 / 5) and (min-aspect-ratio: 13 / 25)" data-later-srcset="/assets/room/short.svg?v=130140c6" width="390" height="490">
+      <source media="(max-width: 679px) and (max-aspect-ratio: 1 / 1), (max-aspect-ratio: 4 / 5)" data-later-srcset="/assets/room/tall.svg?v=8e9ff839" width="390" height="630">
+      <img data-later-src="/assets/room/wide.svg?v=d591b7b7" alt="A tall figure strides in front, hands clasped behind its back. Behind it, one figure hands a block to another, and five small figures stand on a ledge further back." width="1440" height="900">
+    </picture>
+  </section>
   <section class="words">
     <p>We're building access to super intelligence in a way that's reliable, repeatable and sustainable.</p>
     <p>You create, you steer, we deliver.</p>
@@ -85,15 +177,6 @@
         <p>The right context at the right time.</p>
       </li>
     </ul>
-    <div class="connect">
-      <p class="talk"><a id="talk" href="#give">Talk to my agent<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="miter" aria-hidden="true"><path d="M1 8h13M9 3l5 5-5 5"/></svg></a></p>
-      <div class="give" id="give">
-        <p class="give-label">Give your agent this line.</p>
-        <p class="give-line">Leave Lilo a note from me at <span>https://littleorgans.com/<wbr>connect.txt.</span> <span>Ask me what to say first.</span></p>
-        <button class="give-copy" type="button" hidden>Copy</button>
-        <span class="give-status" role="status"></span>
-      </div>
-    </div>
   </section>
 </main>
 </div>
@@ -101,6 +184,34 @@
 (function(){"use strict";var le=window.location.search,ue="/assets/sightline/manifest.json?v=49c0627f",K={kern:["Kern","Marketing"],quoin:["Quoin","Operations"],heft:["Heft","Builder"],ply:["Ply","PR"]},k={lead:.2,window:1e3,words:150,fill:.16,fillMin:1.4},b=1e3/12,g={beat:700,step:12*b,turn:125,endPause:700,endFace:700,fast:4},S={centre:400,close:250,shut:1200,open:250,hold:1500,ease:2.5,reveal:300,meet:2},M={header:16,skip:8,side:12},de=450,A={page:650,rise:28,header:.44,skip:.3},fe=10,Y={fast:.5,wait:1500},E=function(e,t,n){return e<t?t:e>n?n:e},ce=function(e,t,n){return e+(t-e)*n},pe=function(e){return e=E(e,0,1),e*e*(3-2*e)},he=function(e){return e=E(e,0,1),1-Math.pow(1-e,3)},m=document.documentElement,o={stage:document.getElementById("stage"),loader:document.getElementById("loader"),kern:document.getElementById("kern"),fill:document.getElementById("fill"),status:document.getElementById("status"),titles:document.getElementById("titles"),top:document.getElementById("top"),page:document.getElementById("page"),skip:document.getElementById("skip"),curtain:document.getElementById("curtain")},u={t:0,last:0,manual:/[?&]capture\b/.test(le)},X=function(){return u.manual?u.t:performance.now()},l="load",d=null,a={files:[],manifest:null,mine:{},shell:0,shellSeen:{},samples:[],cost:[],gaps:[],startedAt:-1,failed:"",abort:new AbortController,skipped:!1};function L(e){return new URL(e,document.baseURI).href}function ge(){for(var e=performance.getEntriesByType("navigation").concat(performance.getEntriesByType("resource")),t=0;t<e.length;t++){var n=e[t];a.mine[n.name]||a.shellSeen[n.name]||!n.responseEnd||/^(blob|data):/.test(n.name)||n.entryType==="navigation"&&!n.encodedBodySize||(a.shellSeen[n.name]=n.encodedBodySize,a.shell+=n.encodedBodySize)}}function H(){ge();for(var e=a.shell,t=a.shell,n="",i=a.manifest?[a.manifest].concat(a.files):[],s=0;s<i.length;s++){var f=i[s];e+=f.got,t+=f.bytes,!n&&!f.done&&(n=f.label)}var c=document.readyState==="complete"&&document.fonts.status==="loaded",w=a.files.length>0&&!n&&c;return{got:e,of:t,label:n,ready:w,planned:a.files.length>0}}function C(e){return e.kind==="font"||e.kind==="image"}function D(e,t){return a.mine[L(e.url)]=!0,e.started=!0,fetch(e.url,C(e)?{}:{signal:a.abort.signal}).then(function(n){if(!n.ok)throw new Error(e.url+": "+n.status);var i=n.body.getReader(),s=[];function f(){return i.read().then(function(c){if(!c.done)return s.push(c.value),e.got+=c.value.byteLength,t&&t(),f()})}return f().then(function(){var c=new Uint8Array(e.got),w=0;return s.forEach(function(se){c.set(se,w),w+=se.byteLength}),e.done=!0,c.buffer})})}function V(e){for(var t=a.samples,n=t[t.length-1],i=n,s=t.length-2;s>=0&&e-t[s][0]<=k.window;s--)i=t[s];return n&&n[0]-i[0]>=150&&(a.speed=(n[1]-i[1])/(n[0]-i[0])),a.speed||0}function O(){a.startedAt=u.t,a.manifest={url:ue,label:"the hall",bytes:0,got:0,done:!1},D(a.manifest).then(function(e){a.manifest.bytes=a.manifest.got;var t=JSON.parse(new TextDecoder().decode(e)).assets;a.files=t.map(function(n){return{id:n.id,url:n.url,label:n.label,kind:n.kind,family:n.family,weight:n.weight,bytes:n.bytes,got:0,done:!1}}),a.samples=[],a.skipped?Q():U(0)}).catch(B)}var W=0;function U(e){if(!(a.skipped||e>=a.files.length||e<W)){W=e+1;var t=a.files[e];D(t,function(){var n=t.bytes-t.got;n<=V(X())*k.lead*1e3&&U(e+1)}).then(function(n){t.data=n,U(e+1),_()}).catch(B)}}function _(){if(a.skipped)return Z();for(var e=0;e<a.files.length;e++){var t=a.files[e];if(!(t.kind!=="script"||t.ran)){if(!t.data)return;var n=document.createElement("script"),i=performance.now();n.textContent=new TextDecoder().decode(t.data)+`
 //# sourceURL=`+L(t.url),document.head.appendChild(n),a.cost.push(["run "+t.id,i,performance.now()-i]),t.ran=t.given=!0,t.data=null}}var s=h.ready||r.move&&(r.move.kind==="stand"||r.move.kind==="face")&&r.move.t<120;if(!d&&s){if(!window.SightlineStage)return B(new Error("the stage scripts ran without window.SightlineStage"));d=window.SightlineStage;var f=performance.now();d.init(o.stage),d.clear(J()),a.cost.push(["init",f,performance.now()-f])}a.files.forEach(function(c){c.kind==="script"||!c.data||c.given||c.kind==="binary"&&!(d&&s)||G(c)})}function G(e){var t=performance.now();e.kind==="font"?document.fonts.add(new FontFace(e.family,e.data,{weight:String(e.weight)})):e.kind==="image"?me(e):d.provide(e.id,e.data),a.cost.push(["provide "+e.id,t,performance.now()-t]),e.given=!0,e.data=null}function J(){var e=o.top.querySelector(".logo").getBoundingClientRect(),t=o.top.querySelector(".door").getBoundingClientRect(),n=o.skip.getBoundingClientRect(),i=parseFloat(getComputedStyle(o.skip).fontSize);return{left:M.side,right:window.innerWidth-M.side,top:t.top>=e.bottom?t.bottom+M.header:0,bottom:n.top+(n.height-i)/2-M.skip}}function Q(){a.files.forEach(function(e){!C(e)||e.started||D(e).then(function(t){e.data=t,Z()}).catch(B)})}function Z(){a.files.forEach(function(e){C(e)&&e.data&&!e.given&&G(e)})}function ve(){return a.files.length>0&&a.files.every(function(e){return!C(e)||e.given})}function me(e){var t=URL.createObjectURL(new Blob([e.data],{type:"image/svg+xml"}));o.page.querySelectorAll("img[data-src]").forEach(function(n){L(n.getAttribute("data-src"))===L(e.url)&&(n.src=t)})}function B(e){a.skipped&&e&&e.name==="AbortError"||(a.failed="Could not load the hall. Reload to try again.",window.console&&console.error(e))}var R=!1;window.addEventListener("sightline:stage-ready",function(){R=!0});var h={fill:0,wordsAt:-1e9,eta:-1};function $(e,t){return t>=1e6?(e/1e6).toFixed(2):Math.round(e/1e3).toLocaleString("en-US")}function ye(e,t){if(a.failed)return a.failed;if(a.startedAt<0)return"";if(!e.planned)return"Loading the hall";var n=e.of>=1e6?"MB":"KB",i=e.ready?100:Math.min(99,Math.floor(e.got/e.of*100)),s=[e.ready?"Loaded":"Loading "+(e.label||"the page"),$(e.got,e.of)+" of "+$(e.of,e.of)+" "+n,i+"%"];if(!e.ready){var f=V(t);if(f>0&&t-a.samples[0][0]>300){var c=(e.of-e.got)/f/1e3;h.eta=h.eta<0?c:ce(h.eta,c,.35),s.push(h.eta<.95?"under a second":"about "+Math.round(h.eta)+" s")}}return s.join(" \xB7 ")}var r=(function(){var e=Array.prototype.slice.call(o.kern.querySelectorAll("path")),t=o.kern.getAttribute("data-advance").split(",").map(Number),n=o.kern.getAttribute("data-turn").split(",").map(Number);return{poses:e,advance:t,frames:t.length,stand:+o.kern.getAttribute("data-stand"),turn:n,front:n[n.length-1],step:+o.kern.getAttribute("data-step"),h:o.kern.viewBox.baseVal.height,steps:parseFloat(getComputedStyle(m).getPropertyValue("--steps"))||3,pose:+o.kern.getAttribute("data-first"),facing:1,where:0,x:0,scale:1,queue:[],move:null}})();function ee(){o.kern.style.transform="none",r.scale=o.kern.getBoundingClientRect().height/r.h}function y(e){e!==r.pose&&(r.poses[r.pose].setAttribute("hidden",""),r.poses[e].removeAttribute("hidden"),r.pose=e)}function F(){o.kern.style.transform="translateX("+r.x.toFixed(2)+"px)"+(r.facing<0?" scaleX(-1)":"")}var we={face:function(e){return y(r.front),e.ms},stand:function(e){return y(r.stand),e.ms},toFront:function(e,t){return y(r.turn[Math.min(r.turn.length-1,Math.floor(t/g.turn))]),g.turn*r.turn.length},toSide:function(e,t){var n=e.quick?b:g.turn;r.facing=e.dir;var i=[r.stand].concat(r.turn.slice(0,-1)).reverse();return y(i[Math.min(i.length-1,Math.floor(t/n))]),n*i.length},reverse:function(e,t){return t>=b&&(r.facing=e.dir),y(r.turn[0]),2*b},step:function(e,t){e.from==null&&(e.from=r.where);var n,i;return e.fast?(n=e.k0+g.fast*Math.floor((t-e.fastAt)/b),i=e.fastAt+Math.ceil((r.frames-e.k0)/g.fast)*b):(n=Math.floor(t/g.step*r.frames),i=g.step),n=Math.min(r.frames-1,n),y(n),r.x=(e.from*r.step+r.facing*r.advance[n])*r.scale,i},go:function(){return O(),0},reveal:function(){return Se(u.t),0}},N=function(){return{kind:"step",fast:!0,k0:0,fastAt:0}};function ke(e){return e.kind==="step"?(r.where=e.from+r.facing,r.x=r.where*r.step*r.scale,y(r.stand),r.hurry?Ae():Math.abs(r.where)>=r.steps?[{kind:"stand",ms:g.endPause},{kind:"toFront"},{kind:"face",ms:g.endFace},{kind:"toSide",dir:-r.facing},{kind:"step"}]:[{kind:"step"}]):[]}function be(){return h.ready&&h.fill===1&&R}function z(){return[{kind:"stand",ms:S.centre},{kind:"reveal"}]}function Ae(){if(r.where===0)return z();var e=-Math.sign(r.where);return(r.facing===e?[]:[{kind:"reverse",dir:e}]).concat([N()])}function Ee(){r.hurry=!0;var e=r.move,t;if(e&&e.kind==="step"&&e.from!=null){var n=Math.min(r.pose,r.frames-1),i=e.from+r.facing*r.advance[n]/r.step,s=-Math.sign(i);if(s===0&&n===0)r.where=e.from,t=z();else if(s===r.facing){e.fast=!0,e.k0=n,e.fastAt=e.t;return}else t=[{kind:"reverse",dir:s},{kind:"step",from:e.from-s,fast:!0,k0:r.frames-n,fastAt:0}]}else if(r.where===0)t=z();else{var f=-Math.sign(r.where);r.pose>r.stand?t=[{kind:"toSide",dir:f,quick:!0},N()]:t=(r.facing===f?[]:[{kind:"reverse",dir:f}]).concat([N()])}r.move=t.shift(),r.move.t=0,r.queue=t}function xe(e){if(!r.hurry&&h.ready&&!R)return F();!r.hurry&&a.startedAt>=0&&be()&&Ee();for(var t=e;r.move&&l==="load";){var n=r.move;n.t+=t;var i=we[n.kind](n,n.t);if(n.t<i)break;t=n.t-i,r.queue=r.queue.concat(ke(n)),r.move=r.queue.shift()||null,r.move&&(r.move.t=0)}l==="load"&&F()}var v={at:-1,played:-1,shut:!1,lit:!1},q=Array.prototype.slice.call(o.curtain.children);function Se(e){l="handover",v.at=e,q.forEach(function(t){[o.top,o.skip].forEach(function(n){var i=n.cloneNode(!0);i.removeAttribute("id"),i.querySelectorAll("[id]").forEach(function(s){s.removeAttribute("id")}),t.appendChild(i)})}),te(0),o.curtain.hidden=!1}function Me(e){var t=S,n=t.close+t.shut;return e<t.close?Math.pow(e/t.close,t.ease):e<n?1:Math.pow(1-E((e-n)/t.open,0,1),t.ease)}function te(e){var t="calc("+(100-50*e).toFixed(4)+"% - "+(S.meet*e).toFixed(3)+"px)";q[0].style.clipPath="inset(0 "+t+" 0 0)",q[1].style.clipPath="inset(0 0 0 "+t+")"}function Le(){v.played<0||v.lit||(v.lit=[o.top.querySelector(".logo"),o.top.querySelector(".door"),o.skip].every(function(e){var t=e.getBoundingClientRect();return d.openAt(t.left+t.width/2,t.top+t.height/2)>=.5}),v.lit&&m.classList.add("on-room"))}function Ce(){l="show",m.classList.add("is-show")}function Be(e){var t=e-v.at,n=S,i=n.close+n.shut;!v.shut&&t>=n.close&&(v.shut=!0,o.loader.hidden=!0,o.stage.style.opacity="1",v.played=e,d.play({lead:i+n.open+n.hold-t,ms:n.reveal})),te(Me(t)),t>=i+n.open&&(o.curtain.hidden=!0,q.forEach(function(s){s.textContent=""}),Ce())}var I={},x="";Object.keys(K).forEach(function(e){var t=document.createElement("div");t.className="title",t.innerHTML='<p class="title-name"></p><p class="title-role"></p>',t.firstChild.textContent=K[e][0],t.lastChild.textContent=K[e][1],o.titles.appendChild(t),I[e]={node:t,v:0}}),window.addEventListener("sightline:giant",function(e){x=String(e.detail&&e.detail.name||"").toLowerCase();var t=I[x];t&&d&&d.colours&&t.node.style.setProperty("--hue",d.colours[x])});function Re(e){Object.keys(I).forEach(function(t){var n=I[t],i=l==="show"&&v.lit&&m.classList.contains("on-room")&&t===x?1:0;n.v=E(n.v+(i?1:-1.6)*e/de,0,1);var s=pe(n.v);n.node.style.opacity=s.toFixed(3),n.node.style.transform="translateY("+((1-s)*10).toFixed(1)+"px)"})}var p={at:-1,ms:1100,page:A.page,gone:-1};function T(e){if(l==="show"){var t=e===!0?Y.fast:1;l="exit",p.at=u.t,p.ms=(d.exitMs||p.ms)*t,p.page=A.page*t,m.classList.remove("is-show"),Promise.resolve(d.exit(p.ms)).then(function(){p.gone=u.t})}}function Fe(e){var t=(e-p.at)/p.ms;t>=A.header&&m.classList.remove("on-room"),o.skip.style.opacity=(1-E(t/A.skip,0,1)).toFixed(3),p.gone>=0&&ne(e)}function ne(e){var t=he((e-p.gone)/p.page);o.page.style.opacity=t.toFixed(3),o.page.style.transform="translateY("+((1-t)*A.rise).toFixed(2)+"px)",t>=1&&re()}function re(){l="page",o.page.style.opacity=o.page.style.transform="",o.page.inert=!1,m.classList.add("is-page")}function ae(){if(l==="show")return T(!0);l!=="load"&&l!=="handover"||(a.skipped=!0,a.abort.abort(),d&&d.exit(0),l="skip",p.at=u.t,p.page=A.page,m.classList.remove("is-show","on-room"),o.stage.style.opacity="0",o.curtain.hidden=!0,o.loader.hidden=!0,o.skip.style.visibility="hidden",a.startedAt<0?O():a.files.length&&Q())}function qe(e){p.gone<0&&(ve()||e-p.at>=Y.wait)&&(p.gone=e),p.gone>=0&&ne(e)}function j(){l==="show"?T():ae()}o.skip.addEventListener("click",ae),window.addEventListener("wheel",function(e){l!=="page"&&(e.preventDefault(),j())},{passive:!1});var P=null;window.addEventListener("touchstart",function(e){P=e.touches.length===1?e.touches[0].clientY:null},{passive:!0}),window.addEventListener("touchmove",function(e){l==="page"||P===null||(e.preventDefault(),!(Math.abs(e.touches[0].clientY-P)<fe)&&(P=null,j()))},{passive:!1}),o.stage.addEventListener("click",function(){T(!1)}),window.addEventListener("keydown",function(e){if((e.key==="ArrowLeft"||e.key==="ArrowRight")&&l==="show"&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault(),d.turn(e.key==="ArrowRight"?1:-1);return}l==="page"||e.altKey||e.ctrlKey||e.metaKey||["ArrowDown","PageDown","End"," ","Spacebar"].indexOf(e.key)<0||(e.preventDefault(),j())});function ie(e){u.t+=e;var t=u.t;l==="load"&&Ie(e),l==="handover"&&Be(t),(l==="handover"||l==="show")&&Le(),l==="exit"&&Fe(t),l==="skip"&&qe(t),Re(e)}function Ie(e){var t=X();if(a.startedAt>=0){var n=H(),i=a.samples;for((!i.length||i[i.length-1][1]!==n.got)&&i.push([t,n.got]);i.length>2&&t-i[1][0]>k.window*2;)i.shift();var s=n.planned&&n.of?n.ready?1:n.got/n.of:0,f=s-h.fill,c=e/1e3;if(h.fill+=Math.sign(f)*Math.min(Math.abs(f),Math.max(Math.abs(f)*(1-Math.exp(-c/k.fill)),c*k.fillMin)),h.ready=n.ready,o.fill.style.transform="scaleX("+h.fill.toFixed(4)+")",o.fill.parentNode.setAttribute("aria-valuenow",String(n.ready?100:Math.floor(s*100))),u.t-h.wordsAt>=k.words||n.ready){var w=ye(n,t);o.status.textContent!==w&&(o.status.textContent=w),h.wordsAt=u.t}}a.files.length&&_(),xe(e)}function oe(e){if(window.requestAnimationFrame(oe),u.manual){u.last=e;return}e-u.last>120&&a.gaps.length<40&&a.gaps.push([Math.round(u.last),Math.round(e-u.last)]);var t=E(e-u.last,0,100);u.last=e,ie(t)}window.sightline={capture:function(e){u.manual=e!==!1},tick:function(e,t){for(var n=0;n<(t||1);n++)d&&d.tick&&d.tick(e),ie(e);return u.t},exit:T,state:function(){var e=H();return{time:u.t,phase:l,got:e.got,of:e.of,ready:e.ready,label:e.label,words:o.status.textContent,shell:a.shell,manifest:a.manifest&&a.manifest.got,startedAt:a.startedAt,cost:a.cost,gaps:a.gaps,files:a.files.map(function(t){return{id:t.id,bytes:t.bytes,got:t.got,done:t.done}}),stageReady:R,facing:x,skipped:a.skipped,kern:{move:r.move&&r.move.kind,where:r.where,facing:r.facing,pose:r.pose,x:r.x},exit:{at:p.at,gone:p.gone,page:+(o.page.style.opacity||(l==="page"?1:0))},header:[".logo",".line"].map(function(t){var n=o.top.querySelector(t).getBoundingClientRect();return[n.left,n.top,n.width,n.height].map(function(i){return Math.round(i*100)/100})})}}},m.classList.contains("is-calm")?(a.skipped=!0,O(),re()):(ee(),r.queue=[{kind:"go"},{kind:"toSide",dir:-1},{kind:"step"}],r.move={kind:"face",ms:g.beat,t:0},y(r.front),F()),u.last=performance.now(),window.requestAnimationFrame(oe),window.addEventListener("resize",function(){l==="load"&&(ee(),r.x=r.where*r.step*r.scale,F()),d&&d.clear(J())})})();
 </script><!-- /script -->
+<script>
+// The room's picture waits until the loader is done (the hall is up, or skipped, or a calm start), so the
+// intro's load stays the hall's alone.
+(() => {
+  "use strict";
+  const root = document.documentElement;
+  const loader = document.getElementById("loader");
+  const ready = () => root.classList.contains("is-show") || root.classList.contains("is-page") || loader.hidden;
+  const wake = () => {
+    for (const el of document.querySelectorAll(".page [data-later-srcset]")) {
+      el.srcset = el.dataset.laterSrcset;
+      el.removeAttribute("data-later-srcset");
+    }
+    for (const el of document.querySelectorAll(".page [data-later-src]")) {
+      el.src = el.dataset.laterSrc;
+      el.removeAttribute("data-later-src");
+    }
+  };
+  if (ready()) return wake();
+  const watch = new MutationObserver(() => {
+    if (!ready()) return;
+    watch.disconnect();
+    wake();
+  });
+  watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+  watch.observe(loader, { attributes: true, attributeFilter: ["hidden"] });
+})();
+</script>
 <script>
 // The live home's "Talk to my agent" disclosure, as index.html has it.
 (() => {
