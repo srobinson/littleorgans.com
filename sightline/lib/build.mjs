@@ -1,0 +1,115 @@
+// Sightline: build the stage's one script and the manifest the loader reads.
+// Written by tm/frontend (claude-opus-5-5).
+//
+//   node sightline/lib/build.mjs --deps <dir>
+//
+// <dir> holds node_modules with three@0.170.0 and esbuild (a scratch install, never in the fork).
+// Writes lib/stage.min.js: three.js r170 cut to what the stage uses (MIT, lib/three.LICENSE), then
+// figures/figures.js, hall.js and lib/turntable.js, minified. Then lib/manifest.json: that script
+// and each giant's figures/<name>.bin (bake.cjs), in load order, with their exact sizes on disk.
+//
+// The cut: only the three.js classes the stage's sources name (`T.<Name>`) are bundled; shader
+// code is kept only for the materials the stage draws with (basic, standard and physical, and the
+// shadow depth passes) and loses its comments and indents; WebXR and PMREM, which the stage never
+// starts, are left out.
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const lib = path.dirname(fileURLToPath(import.meta.url));
+const site = path.dirname(lib);
+const args = process.argv.slice(2);
+const deps = args[args.indexOf('--deps') + 1];
+if (args.indexOf('--deps') < 0 || !deps) throw new Error('build.mjs: pass --deps <dir with node_modules/three and esbuild>');
+const modules = path.resolve(deps, 'node_modules');
+const esbuild = createRequire(path.join(modules, 'x.js'))('esbuild');
+const threeSrc = path.join(modules, 'three/src');
+const version = JSON.parse(fs.readFileSync(path.join(modules, 'three/package.json'), 'utf8')).version;
+if (version !== '0.170.0') throw new Error('build.mjs: wants three 0.170.0, found ' + version);
+
+const SOURCES = ['figures/figures.js', 'hall.js', 'lib/turntable.js'];
+const GIANTS = [['kern', 'Kern'], ['quoin', 'Quoin'], ['heft', 'Heft'], ['ply', 'Ply']];
+// the shader programs the stage compiles (ShaderChunk keys), and the chunks WebGLProgram adds itself
+const PROGRAMS = ['meshbasic', 'meshphysical', 'depth', 'distanceRGBA'];
+const DIRECT = ['tonemapping_pars_fragment', 'colorspace_pars_fragment'];
+
+// ── Which shader chunks are reachable ───────────────────────────────────────
+const chunkIndex = fs.readFileSync(path.join(threeSrc, 'renderers/shaders/ShaderChunk.js'), 'utf8');
+const chunkFile = {};      // chunk key -> file (ShaderChunk/<key>.glsl.js)
+for (const m of chunkIndex.matchAll(/import (\w+) from '\.\/ShaderChunk\/(\w+)\.glsl\.js';/g)) chunkFile[m[1]] = m[2];
+const programFiles = [...chunkIndex.matchAll(/import \* as (\w+) from '\.\/ShaderLib\/(\w+)\.glsl\.js';/g)].map((m) => m[2]);
+const glslOf = (file) => fs.readFileSync(file, 'utf8');
+const keep = new Set();
+const walk = (text) => {
+  for (const m of text.matchAll(/#include <(\w+)>/g)) {
+    if (keep.has(m[1]) || !chunkFile[m[1]]) continue;
+    keep.add(m[1]);
+    walk(glslOf(path.join(threeSrc, 'renderers/shaders/ShaderChunk', chunkFile[m[1]] + '.glsl.js')));
+  }
+};
+DIRECT.forEach((key) => { keep.add(key); walk(glslOf(path.join(threeSrc, 'renderers/shaders/ShaderChunk', key + '.glsl.js'))); });
+PROGRAMS.forEach((name) => walk(glslOf(path.join(threeSrc, 'renderers/shaders/ShaderLib', name + '.glsl.js'))));
+walk('#include <opaque_fragment>');   // hall.js's floor splices its reflection in before this one
+
+// GLSL without comments, indents or blank lines; every line kept whole for the preprocessor
+function tightGlsl(source) {
+  return source.replace(/`([^`]*)`/g, (all, body) => '`' + body
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .map((line) => line.replace(/\/\/.*$/, '').trim())
+    .filter(Boolean)
+    .join('\n') + '`');
+}
+
+const cut = {
+  name: 'sightline-cut',
+  setup(build) {
+    build.onLoad({ filter: /[\\/]renderers[\\/]shaders[\\/]ShaderChunk[\\/]\w+\.glsl\.js$/ }, (a) => {
+      const key = path.basename(a.path, '.glsl.js');
+      return { contents: keep.has(key) ? tightGlsl(fs.readFileSync(a.path, 'utf8')) : 'export default "";', loader: 'js' };
+    });
+    build.onLoad({ filter: /[\\/]renderers[\\/]shaders[\\/]ShaderLib[\\/]\w+\.glsl\.js$/ }, (a) => {
+      const name = path.basename(a.path, '.glsl.js');
+      const unused = programFiles.includes(name) && !PROGRAMS.includes(name);
+      return { contents: unused ? 'export const vertex = "", fragment = "";' : tightGlsl(fs.readFileSync(a.path, 'utf8')), loader: 'js' };
+    });
+    build.onLoad({ filter: /[\\/]webxr[\\/]WebXRManager\.js$/ }, () => ({
+      loader: 'js', resolveDir: path.join(threeSrc, 'renderers/webxr'),
+      contents: [
+        "import { EventDispatcher } from '../../core/EventDispatcher.js';",
+        'export class WebXRManager extends EventDispatcher {',
+        '  constructor() { super(); this.enabled = false; this.isPresenting = false; this.cameraAutoUpdate = true; }',
+        '  setAnimationLoop() {} dispose() {} updateCamera() {} getCamera() {}',
+        '  getEnvironmentBlendMode() { return undefined; } hasDepthSensing() { return false; } getDepthSensingMesh() { return null; }',
+        '}'
+      ].join('\n')
+    }));
+    build.onLoad({ filter: /[\\/]extras[\\/]PMREMGenerator\.js$/ }, () => ({
+      loader: 'js',
+      contents: "export class PMREMGenerator { constructor() { throw new Error('Sightline: no environment maps in this build'); } }"
+    }));
+  }
+};
+
+// ── The script ──────────────────────────────────────────────────────────────
+const sources = SOURCES.map((file) => fs.readFileSync(path.join(site, file), 'utf8'));
+const names = [...new Set(sources.flatMap((text) => [...text.matchAll(/\bT\.([A-Z]\w*)/g)].map((m) => m[1])))].sort();
+const entry = "import { " + names.join(', ') + " } from 'three/src/Three.js';\nwindow.THREE = { " + names.join(', ') + ' };\n';
+const three = await esbuild.build({
+  stdin: { contents: entry, resolveDir: lib, loader: 'js' },
+  nodePaths: [modules], bundle: true, minify: true, format: 'iife', target: 'chrome110',
+  legalComments: 'none', write: false, plugins: [cut], logLevel: 'error'
+});
+const own = await Promise.all(sources.map((text) => esbuild.transform(text, { minify: true, target: 'chrome110', legalComments: 'none' })));
+const banner = '/* Sightline stage. three.js r170, cut to what the stage uses: MIT, Copyright 2010-2024 three.js authors, see lib/three.LICENSE. Then figures.js, hall.js, turntable.js. Built by lib/build.mjs. */\n';
+const script = banner + three.outputFiles[0].text + own.map((o) => o.code).join('');
+fs.writeFileSync(path.join(lib, 'stage.min.js'), script);
+
+// ── The manifest ────────────────────────────────────────────────────────────
+const sizeOf = (url) => fs.statSync(path.join(site, url)).size;
+const assets = [{ id: 'three', label: 'the hall', url: 'lib/stage.min.js', bytes: sizeOf('lib/stage.min.js'), kind: 'script' }]
+  .concat(GIANTS.map(([id, label]) => ({ id: id, label: label, url: 'figures/' + id + '.bin', bytes: sizeOf('figures/' + id + '.bin'), kind: 'binary' })));
+fs.writeFileSync(path.join(lib, 'manifest.json'), JSON.stringify({ assets: assets }, null, 2) + '\n');
+console.log('three classes: ' + names.length + ', shader chunks kept: ' + keep.size + ' of ' + Object.keys(chunkFile).length);
+assets.forEach((a) => console.log(a.url + ': ' + a.bytes + ' bytes'));

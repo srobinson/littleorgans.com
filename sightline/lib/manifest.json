@@ -1,0 +1,39 @@
+{
+  "assets": [
+    {
+      "id": "three",
+      "label": "the hall",
+      "url": "lib/stage.min.js",
+      "bytes": 455382,
+      "kind": "script"
+    },
+    {
+      "id": "kern",
+      "label": "Kern",
+      "url": "figures/kern.bin",
+      "bytes": 34822,
+      "kind": "binary"
+    },
+    {
+      "id": "quoin",
+      "label": "Quoin",
+      "url": "figures/quoin.bin",
+      "bytes": 51183,
+      "kind": "binary"
+    },
+    {
+      "id": "heft",
+      "label": "Heft",
+      "url": "figures/heft.bin",
+      "bytes": 57116,
+      "kind": "binary"
+    },
+    {
+      "id": "ply",
+      "label": "Ply",
+      "url": "figures/ply.bin",
+      "bytes": 40218,
+      "kind": "binary"
+    }
+  ]
+}

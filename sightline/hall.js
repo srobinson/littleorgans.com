@@ -1,35 +1,39 @@
 // Sightline: the Hall. Written by tm/frontend (claude-opus-5-5).
 //
-// A warm lit room of four bays on one reflecting floor. Each bay carries its
-// own coloured light: a key from the front, a rim through the opening, a
-// glowing cloth behind the giant, a shaft from above and dust moving in it.
-// The giants come from figures/figures.js (window.SightlineFigures); a bay
-// shows a placeholder until its giant is ready. sightline.js drives the lens,
-// the turn and the moves; this file draws one frame for a given view.
+// A warm lit room with one stage in its middle: a turntable carrying a revolving wall, a giant
+// standing before each face of it. Each face holds a glowing cloth in its giant's colour, a rim
+// light at its head and its giant before it; the room's key, wash, shaft and dust take the colour
+// of whichever giant faces us. As the wall turns, one giant's back goes and the next comes round;
+// the one behind is changed while the wall hides him. The giants come from figures/figures.js
+// (window.SightlineFigures). lib/turntable.js runs the sequence; this file draws one frame for a
+// given view.
 
 (function () {
   'use strict';
 
   var T = window.THREE;
 
-  // Metres. Bay k is centred on x = k * pitch; the back wall faces +z.
+  // Metres. The stage turns about x = 0, z = stage.z; at angle 0 face 0 looks down +z, at the visitor.
   var DIM = {
-    pitch: 19,
-    wallZ: -5, wallDepth: 2.4, top: 44,
-    pierHalf: 1.3, pierFront: 6.5,
-    plinthH: 1.1, plinthX0: -5.6, plinthX1: 4.9, plinthZ0: -3.6, plinthZ1: 2.5,
-    standZ: -0.6,
-    doorX: 7.3, doorW: 0.9, doorH: 2.1,
-    hallX0: -60, hallX1: 120, floorZ1: 160
+    plinthH: 1.1, standZ: -0.6,
+    stage: { z: -4, r: 8.8 },                         // the turntable: its axis and its radius
+    wall: { w: 16.4, h: 22.6, core: 0.4, reveal: 1 },  // the revolving wall: its core and the reveal round each cloth
+    wallZ: -16, top: 44, pierX: 13.6, pierHalf: 1.3, pierFront: 4,
+    doorX: 10.5, doorW: 0.9, doorH: 2.1,
+    hallX0: -70, hallX1: 70, floorZ1: 170
   };
+  var HALF = DIM.wall.core / 2 + DIM.wall.reveal;     // the wall's half depth
+  var SLOT = DIM.standZ - DIM.stage.z;                // a giant's feet in front of the axis
 
-  // Hall order. Hues are the bay's light; the room around them is warm sandstone.
-  var BAYS = [
-    { name: 'Kern', key: 'kern', role: 'Reviewer', hue: '#2fc0d0', open: { w: 9.6, h: 19.5 }, size: { h: 14, w: 7.2, d: 3 }, side: 1 },
-    { name: 'Quoin', key: 'quoin', role: 'Lead', hue: '#f5a623', open: { w: 12.4, h: 12.6 }, size: { h: 10, w: 9.1, d: 3.4 }, side: -1 },
-    { name: 'Heft', key: 'heft', role: 'Builder', hue: '#f0482e', open: { w: 14, h: 11.4 }, size: { h: 8.5, w: 10.3, d: 4.6 }, side: 1 },
-    { name: 'Ply', key: 'ply', role: 'Lander', hue: '#9a6bff', open: { w: 8.8, h: 15 }, size: { h: 11.5, w: 5.4, d: 2.6 }, side: -1 }
-  ];
+  // Hues are the giant's light; the room around them is warm sandstone. `open` is his cloth,
+  // `side` the side his key light comes from.
+  var GIANTS = {
+    kern: { hue: '#2fc0d0', open: { w: 9.6, h: 19.5 }, side: 1 },
+    quoin: { hue: '#f5a623', open: { w: 12.4, h: 12.6 }, side: -1 },
+    heft: { hue: '#f0482e', open: { w: 14, h: 11.4 }, side: 1 },
+    ply: { hue: '#9a6bff', open: { w: 8.8, h: 15 }, side: -1 }
+  };
+  Object.keys(GIANTS).forEach(function (k) { GIANTS[k].color = new T.Color(GIANTS[k].hue); });
 
   var LIGHT = {
     hemi: 0.32, front: 0.22,
@@ -38,13 +42,14 @@
     reflect: 0.8, exposure: 1.05, bloom: 0.32
   };
 
-  var MASK_LAYER = 1;   // the first view's flat picture draws only what is on this layer (Kern)
+  var MASK_LAYER = 1;   // the first view's flat picture draws only what is on this layer (Kern on face 0)
 
   var renderer, scene, world, camera, floor;
   var size = { w: 1, h: 1, pr: 1 };
   var rt = {}, fs = {};
-  var bays = [];
-  var wallMat, inkMat;
+  var stoneMat, inkMat;
+  var stage = null;     // the turntable: { group, faces: [face, face], key, wash, shaft, dust }
+  var seated = {};      // giant instances by face and name: '0:kern'
 
   // ── Textures ────────────────────────────────────────────────────────────
   // Sandstone panels: 2.4 m courses, a fine grain, faint tie holes. One tile is 4.8 m square.
@@ -117,6 +122,19 @@
     return m;
   }
 
+  // The turntable's drum: its top and its rim in metres too.
+  function drum(r, h, mat) {
+    var geo = new T.CylinderGeometry(r, r, h, 128, 1);
+    var pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+    for (var i = 0; i < pos.count; i++) {
+      if (Math.abs(nor.getY(i)) > 0.5) uv.setXY(i, pos.getX(i), pos.getZ(i));
+      else uv.setXY(i, Math.atan2(pos.getX(i), pos.getZ(i)) * r, pos.getY(i));
+    }
+    var m = new T.Mesh(geo, mat);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+
   // ── Shaders ─────────────────────────────────────────────────────────────
   var NOISE = [
     'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
@@ -124,10 +142,10 @@
     '  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }'
   ].join('\n');
 
-  // The cloth behind each opening: lit from behind, paper warmed by the bay's hue, a slow light crossing it.
-  function clothMaterial(hue, w, h) {
+  // The cloth in each face: lit from behind, paper warmed by the giant's hue, a slow light crossing it.
+  function clothMaterial() {
     return new T.ShaderMaterial({
-      uniforms: { uHue: { value: hue.clone() }, uTime: { value: 0 }, uGain: { value: LIGHT.cloth }, uSize: { value: new T.Vector2(w, h) } },
+      uniforms: { uHue: { value: new T.Color() }, uTime: { value: 0 }, uGain: { value: LIGHT.cloth }, uSize: { value: new T.Vector2(1, 1) } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: [
         'uniform vec3 uHue; uniform float uTime; uniform float uGain; uniform vec2 uSize; varying vec2 vUv;',
@@ -148,9 +166,9 @@
   }
 
   // A shaft of light from the skylight: an open cone, soft at its edges, streaks drifting down it.
-  function shaftMaterial(hue) {
+  function shaftMaterial() {
     return new T.ShaderMaterial({
-      uniforms: { uHue: { value: hue.clone() }, uTime: { value: 0 }, uGain: { value: LIGHT.shaft } },
+      uniforms: { uHue: { value: new T.Color() }, uTime: { value: 0 }, uGain: { value: LIGHT.shaft } },
       vertexShader: [
         'varying vec3 vN; varying vec3 vV; varying vec2 vUv;',
         'void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0);',
@@ -171,11 +189,11 @@
     });
   }
 
-  // Dust in the bay: points drifting up through a box, twinkling as they turn in the light.
-  function dust(hue, centre, half, count) {
+  // Dust over the stage: points drifting up through a box, twinkling as they turn in the light.
+  function dust(centre, half, count) {
     var geo = new T.BufferGeometry();
     var seeds = new Float32Array(count * 4), pos = new Float32Array(count * 3);
-    var seed = 11 + centre.x * 3;
+    var seed = 11;
     var rand = function () { seed = (seed * 16807 + 1) % 2147483647; return seed / 2147483647; };
     for (var i = 0; i < count * 4; i++) seeds[i] = rand();
     geo.setAttribute('position', new T.BufferAttribute(pos, 3));
@@ -183,7 +201,7 @@
     geo.boundingSphere = new T.Sphere(centre.clone(), half.length());
     var mat = new T.ShaderMaterial({
       uniforms: {
-        uHue: { value: hue.clone().lerp(new T.Color(1, 1, 1), 0.45) }, uTime: { value: 0 },
+        uHue: { value: new T.Color() }, uTime: { value: 0 },
         uCentre: { value: centre.clone() }, uHalf: { value: half.clone() }, uPx: { value: 900 }, uGain: { value: LIGHT.dust }
       },
       vertexShader: [
@@ -280,26 +298,27 @@
       ].join('\n'),
       depthTest: false, depthWrite: false
     });
+    // uFall: the hall falling away, 0 to 1: it dims into the depth from the edges in
     fs.final = new T.ShaderMaterial({
       uniforms: {
         tLit: { value: null }, tBloom: { value: null }, tBloom2: { value: null }, tFlat: { value: null },
-        uReveal: { value: 0 }, uExposure: { value: LIGHT.exposure }, uBloom: { value: LIGHT.bloom }, uTime: { value: 0 },
+        uReveal: { value: 0 }, uExposure: { value: LIGHT.exposure }, uBloom: { value: LIGHT.bloom }, uTime: { value: 0 }, uFall: { value: 0 },
         uPaper: { value: new T.Vector3(241 / 255, 241 / 255, 238 / 255) }, uInk: { value: new T.Vector3(22 / 255, 20 / 255, 15 / 255) }
       },
       vertexShader: QUAD_VS,
       fragmentShader: [
         'uniform sampler2D tLit; uniform sampler2D tBloom; uniform sampler2D tBloom2; uniform sampler2D tFlat;',
-        'uniform float uReveal; uniform float uExposure; uniform float uBloom; uniform float uTime; uniform vec3 uPaper; uniform vec3 uInk;',
+        'uniform float uReveal; uniform float uExposure; uniform float uBloom; uniform float uTime; uniform float uFall; uniform vec3 uPaper; uniform vec3 uInk;',
         'varying vec2 vUv;',
         'vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }',
         'vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }',
         'void main(){',
         '  vec3 hdr = texture2D(tLit, vUv).rgb + (texture2D(tBloom, vUv).rgb + texture2D(tBloom2, vUv).rgb) * uBloom;',
         '  vec2 q = vUv - 0.5;',
-        '  float vig = 1.0 - dot(q * vec2(0.9, 1.15), q * vec2(0.9, 1.15)) * 0.7;',
-        '  vec3 col = srgb(aces(hdr * uExposure * vig));',
+        '  float vig = 1.0 - dot(q * vec2(0.9, 1.15), q * vec2(0.9, 1.15)) * (0.7 + 2.6 * uFall);',
+        '  vec3 col = srgb(aces(hdr * uExposure * max(vig, 0.0) * (1.0 - uFall) * (1.0 - uFall)));',
         '  float g = fract(sin(dot(floor(gl_FragCoord.xy) + fract(uTime * 7.31) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;',
-        '  col += g * 0.022;',
+        '  col += g * 0.022 * (1.0 - uFall);',
         '  if (uReveal < 1.0) {',
         '    float m = texture2D(tFlat, vUv).r;',
         '    vec3 paper = mix(uPaper, uInk, m);',
@@ -341,43 +360,41 @@
 
   // ── The room ────────────────────────────────────────────────────────────
   function buildRoom() {
-    var P = DIM.pitch;
     var stone = stoneTexture();
-    wallMat = new T.MeshStandardMaterial({ map: stone, color: '#ece2d8', roughness: 0.9 });
+    stoneMat = new T.MeshStandardMaterial({ map: stone, color: '#ece2d8', roughness: 0.9 });
     var plinthMat = new T.MeshStandardMaterial({ map: stone, color: '#9c8670', roughness: 0.55 });
     inkMat = new T.MeshStandardMaterial({ color: '#16140f', roughness: 0.5, metalness: 0.05 });
 
-    // the back wall, one slab with an opening per bay; its thickness is each opening's reveal
-    var shape = new T.Shape();
-    shape.moveTo(DIM.hallX0, 0); shape.lineTo(DIM.hallX1, 0); shape.lineTo(DIM.hallX1, DIM.top); shape.lineTo(DIM.hallX0, DIM.top); shape.lineTo(DIM.hallX0, 0);
-    BAYS.forEach(function (b, k) {
-      var x0 = k * P - b.open.w / 2, x1 = k * P + b.open.w / 2, y0 = DIM.plinthH - 0.2, y1 = DIM.plinthH + b.open.h;
-      var hole = new T.Path();
-      hole.moveTo(x0, y0); hole.lineTo(x0, y1); hole.lineTo(x1, y1); hole.lineTo(x1, y0); hole.lineTo(x0, y0);
-      shape.holes.push(hole);
-    });
-    var wallGeo = new T.ExtrudeGeometry(shape, { depth: DIM.wallDepth, bevelEnabled: false, curveSegments: 1 });
-    var wall = new T.Mesh(wallGeo, wallMat);
-    wall.position.z = DIM.wallZ - DIM.wallDepth;
-    wall.castShadow = wall.receiveShadow = true;
-    world.add(wall);
+    // the back wall, plain, far behind the stage
+    var wide = DIM.hallX1 - DIM.hallX0, deep = 2.4;
+    var back = box(wide, DIM.top, deep, stoneMat);
+    back.position.set((DIM.hallX0 + DIM.hallX1) / 2, DIM.top / 2, DIM.wallZ - deep / 2);
+    world.add(back);
 
-    // piers between the bays and past them
-    for (var k = -2; k <= 4; k++) {
+    // piers framing the stage, and past them
+    [-1, 1, -2, 2].forEach(function (k) {
       var depth = DIM.pierFront - DIM.wallZ;
-      var pier = box(DIM.pierHalf * 2, DIM.top, depth, wallMat);
-      pier.position.set((k + 0.5) * P, DIM.top / 2, DIM.wallZ + depth / 2);
+      var pier = box(DIM.pierHalf * 2, DIM.top, depth, stoneMat);
+      pier.position.set(Math.sign(k) * (DIM.pierX + (Math.abs(k) - 1) * 19), DIM.top / 2, DIM.wallZ + depth / 2);
       world.add(pier);
-    }
+    });
+
+    // a small door in the back wall, for scale
+    var door = box(DIM.doorW, DIM.doorH, 0.12, new T.MeshStandardMaterial({ color: '#2b231c', roughness: 0.6 }));
+    door.position.set(DIM.doorX, DIM.doorH / 2, DIM.wallZ + 0.02);
+    world.add(door);
+    var frame = box(DIM.doorW + 0.16, DIM.doorH + 0.08, 0.06, new T.MeshStandardMaterial({ color: '#8d7863', roughness: 0.5 }));
+    frame.position.set(DIM.doorX, (DIM.doorH + 0.08) / 2, DIM.wallZ + 0.005);
+    world.add(frame);
 
     // the ceiling, high and warm, mostly out of frame
-    var ceil = new T.Mesh(new T.PlaneGeometry(DIM.hallX1 - DIM.hallX0, DIM.floorZ1), new T.MeshStandardMaterial({ color: '#6b5a4a', roughness: 1 }));
+    var ceil = new T.Mesh(new T.PlaneGeometry(wide, DIM.floorZ1), new T.MeshStandardMaterial({ color: '#6b5a4a', roughness: 1 }));
     ceil.rotation.x = Math.PI / 2;
     ceil.position.set((DIM.hallX0 + DIM.hallX1) / 2, DIM.top, DIM.wallZ + DIM.floorZ1 / 2);
     world.add(ceil);
 
     // the floor
-    floor = new T.Mesh(new T.PlaneGeometry(DIM.hallX1 - DIM.hallX0, DIM.floorZ1 + 10), floorMaterial());
+    floor = new T.Mesh(new T.PlaneGeometry(wide, DIM.floorZ1 + 10), floorMaterial());
     floor.rotation.x = -Math.PI / 2;
     floor.position.set((DIM.hallX0 + DIM.hallX1) / 2, 0, DIM.wallZ - 5 + (DIM.floorZ1 + 10) / 2);
     floor.receiveShadow = true;
@@ -387,13 +404,13 @@
     world.add(new T.HemisphereLight('#ffe9d2', '#5a4030', LIGHT.hemi));
     var front = new T.DirectionalLight('#ffd9b0', LIGHT.front);
     front.position.set(20, 30, 60);
-    front.target.position.set(28, 0, 0);
+    front.target.position.set(8, 0, 0);
     world.add(front, front.target);
 
-    BAYS.forEach(function (b, k) { bays.push(buildBay(b, k, plinthMat)); });
+    stage = buildStage(plinthMat);
   }
 
-  function spot(color, intensity, angle, penumbra, from, to, shadow) {
+  function spot(parent, color, intensity, angle, penumbra, from, to, shadow) {
     var s = new T.SpotLight(color, intensity, 0, angle, penumbra, 2);
     s.position.copy(from);
     s.target.position.copy(to);
@@ -406,142 +423,133 @@
       s.shadow.normalBias = 0.03;
       s.shadow.radius = 3;
     }
-    world.add(s, s.target);
+    parent.add(s, s.target);
     return s;
   }
 
-  function buildBay(b, k, plinthMat) {
-    var P = DIM.pitch, x = k * P;
-    var hue = new T.Color(b.hue);
-    var bay = { def: b, x: x, hue: hue, group: new T.Group(), giant: null, real: false, move: 0 };
-    world.add(bay.group);
+  // The stage: the turning drum and the wall on it, a face either side, and the room's light on it.
+  function buildStage(plinthMat) {
+    var st = { group: new T.Group(), faces: [] };
+    st.group.position.set(0, 0, DIM.stage.z);
+    world.add(st.group);
 
-    // the plinth
-    var pw = DIM.plinthX1 - DIM.plinthX0, pd = DIM.plinthZ1 - DIM.plinthZ0;
-    var plinth = box(pw, DIM.plinthH, pd, plinthMat);
-    plinth.position.set(x + (DIM.plinthX0 + DIM.plinthX1) / 2, DIM.plinthH / 2, (DIM.plinthZ0 + DIM.plinthZ1) / 2);
-    world.add(plinth);
+    var plinth = drum(DIM.stage.r, DIM.plinthH, plinthMat);
+    plinth.position.y = DIM.plinthH / 2;
+    st.group.add(plinth);
+    var core = box(DIM.wall.w, DIM.wall.h, DIM.wall.core, stoneMat);
+    core.position.y = DIM.plinthH + DIM.wall.h / 2;
+    st.group.add(core);
+    st.blockers = [core];
 
-    // the cloth behind the opening
-    var cw = b.open.w + 1.2, ch = b.open.h + 1.6;
-    var cloth = new T.Mesh(new T.PlaneGeometry(cw, ch), clothMaterial(hue, cw, ch));
-    cloth.position.set(x, DIM.plinthH - 0.4 + ch / 2, DIM.wallZ - DIM.wallDepth - 0.05);
-    world.add(cloth);
-    bay.cloth = cloth;
+    [0, 1].forEach(function (k) {
+      var face = { k: k, group: new T.Group(), name: '', giant: null, jambs: [] };
+      face.group.rotation.y = k * Math.PI;              // face k looks down +z of its own group
+      st.group.add(face.group);
+      face.cloth = new T.Mesh(new T.PlaneGeometry(1, 1), clothMaterial());
+      face.cloth.position.z = DIM.wall.core / 2 + 0.01;
+      face.group.add(face.cloth);
+      face.rim = spot(face.group, '#ffffff', LIGHT.rim, 0.85, 0.5, new T.Vector3(0, 10, DIM.wall.core / 2 + 0.35), new T.Vector3(0, 0, 16.5), true);
+      face.seat = new T.Group();
+      face.seat.position.set(0, DIM.plinthH, SLOT);
+      face.group.add(face.seat);
+      st.faces.push(face);
+    });
 
-    // a small door beside the plinth, for scale
-    var door = box(DIM.doorW, DIM.doorH, 0.12, new T.MeshStandardMaterial({ color: '#2b231c', roughness: 0.6 }));
-    door.position.set(x + DIM.doorX, DIM.doorH / 2, DIM.wallZ + 0.02);
-    world.add(door);
-    var frame = box(DIM.doorW + 0.16, DIM.doorH + 0.08, 0.06, new T.MeshStandardMaterial({ color: '#8d7863', roughness: 0.5 }));
-    frame.position.set(x + DIM.doorX, (DIM.doorH + 0.08) / 2, DIM.wallZ + 0.005);
-    world.add(frame);
-
-    // the bay's light: a key from high in front on the giant's open side, a rim through the opening,
-    // and a soft wash on the piers and wall around it
-    var midY = DIM.plinthH + b.size.h * 0.5;
-    bay.key = spot(hue, LIGHT.key, 0.3, 0.7, new T.Vector3(x + 7 * b.side, 27, 17), new T.Vector3(x, midY, DIM.standZ), true);
-    bay.keyAim = bay.key.target.position.clone();
-    bay.rim = spot(hue.clone().lerp(new T.Color(1, 1, 1), 0.25), LIGHT.rim, 0.85, 0.5,
-      new T.Vector3(x, DIM.plinthH + b.open.h - 0.6, DIM.wallZ - DIM.wallDepth + 0.3), new T.Vector3(x, 0, 9), true);
-    bay.wash = new T.PointLight(hue, LIGHT.wash, 0, 2);
-    bay.wash.position.set(x, 13, 7);
-    world.add(bay.wash);
+    // the key from high in front on the giant's open side; a soft wash on the piers and wall
+    var mid = DIM.plinthH + 6;
+    st.key = spot(world, '#ffffff', LIGHT.key, 0.3, 0.7, new T.Vector3(7, 27, 17), new T.Vector3(0, mid, DIM.standZ), true);
+    st.wash = new T.PointLight('#ffffff', LIGHT.wash, 0, 2);
+    st.wash.position.set(0, 13, 7);
+    world.add(st.wash);
 
     // a shaft from the skylight onto the giant's open side, and dust in it
-    var shaftH = 34;
-    var shaft = new T.Mesh(new T.CylinderGeometry(1.4, 4.6, shaftH, 48, 1, true), shaftMaterial(hue));
-    var from = new T.Vector3(x + 5 * b.side, DIM.top - 2, 5), to = new T.Vector3(x + 0.8 * b.side, 0, 1.5);
-    shaft.position.copy(from).add(to).multiplyScalar(0.5);
-    shaft.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), from.clone().sub(to).normalize());
-    shaft.scale.y = from.distanceTo(to) / shaftH;
-    world.add(shaft);
-    bay.shaft = shaft;
-    bay.dust = dust(hue, new T.Vector3(x, 10, 2.5), new T.Vector3(7, 10, 5), 520);
-    world.add(bay.dust);
+    st.shaft = new T.Mesh(new T.CylinderGeometry(1.4, 4.6, 34, 48, 1, true), shaftMaterial());
+    world.add(st.shaft);
+    st.dust = dust(new T.Vector3(0, 10, 2.5), new T.Vector3(7, 10, 5), 520);
+    world.add(st.dust);
+    return st;
+  }
 
-    setGiant(bay, placeholder(b), false);
-    return bay;
+  // A face's reveal and cloth, sized to the giant who stands before it.
+  function dress(face, def) {
+    face.jambs.forEach(function (j) { face.group.remove(j); j.geometry.dispose(); });
+    var W = DIM.wall.w, H = DIM.wall.h, o = def.open, d = DIM.wall.reveal, z = DIM.wall.core / 2 + d / 2, y0 = DIM.plinthH;
+    var side = (W - o.w) / 2;
+    var left = box(side, H, d, stoneMat), right = box(side, H, d, stoneMat), head = box(o.w, H - o.h, d, stoneMat);
+    left.position.set(-W / 2 + side / 2, y0 + H / 2, z);
+    right.position.set(W / 2 - side / 2, y0 + H / 2, z);
+    head.position.set(0, y0 + o.h + (H - o.h) / 2, z);
+    face.jambs = [left, right, head];
+    face.jambs.forEach(function (j) { face.group.add(j); });
+    face.cloth.scale.set(o.w, o.h, 1);
+    face.cloth.position.y = y0 + o.h / 2;
+    var u = face.cloth.material.uniforms;
+    u.uHue.value.copy(def.color);
+    u.uSize.value.set(o.w + 1.2, o.h + 1.6);
+    face.rim.color.copy(def.color).lerp(new T.Color(1, 1, 1), 0.25);
+    face.rim.position.y = y0 + o.h - 0.6;
   }
 
   // ── Giants ──────────────────────────────────────────────────────────────
-  // A stand in until figures delivers the giant: a stack of blocks his size, breathing.
-  function placeholder(b) {
-    var g = new T.Group(), s = b.size, body = new T.Group();
-    var part = function (w, h, d, x, y) { var m = box(w, h, d, inkMat); m.position.set(x, y, 0); return m; };
-    var legH = s.h * 0.42, torsoH = s.h * 0.42, headH = s.h * 0.14;
-    g.add(part(s.w * 0.14, legH, s.d * 0.5, -s.w * 0.12, legH / 2), part(s.w * 0.14, legH, s.d * 0.5, s.w * 0.12, legH / 2));
-    body.add(part(s.w * 0.5, torsoH, s.d * 0.7, 0, torsoH / 2), part(s.w * 0.24, headH, s.d * 0.5, 0, torsoH + headH / 2));
-    var arm = part(s.w * 0.4, s.w * 0.08, s.d * 0.3, s.w * 0.35, torsoH * 0.8);
-    body.add(arm);
-    body.position.y = legH;
-    g.add(body);
-    return {
-      object: g, height: s.h, width: s.w, depth: s.d,
-      update: function (t, move) {
-        body.rotation.z = 0.02 * Math.sin(t * 0.7);
-        body.scale.y = 1 + 0.01 * Math.sin(t * 1.3);
-        arm.rotation.z = move * 0.6;
-      }
-    };
-  }
-
-  function setGiant(bay, fig, real) {
-    if (bay.giant) bay.group.remove(bay.giant.object);
-    bay.giant = fig;
-    bay.real = real;
-    fig.object.position.set(bay.x, DIM.plinthH, DIM.standZ);
-    fig.object.traverse(function (o) {
-      if (!o.isMesh) return;
-      o.castShadow = o.receiveShadow = true;
-      if (bay.def.key === 'kern') o.layers.enable(MASK_LAYER);
-    });
-    bay.group.add(fig.object);
-  }
-
-  // Swap in the next giant figures has built, one per call. Building one costs the main thread
-  // dearly, so sightline.js calls this only while the first view holds, never mid walk.
-  // Returns false once nothing is left to place.
-  function adoptNext() {
+  // Put a giant on a face: one instance per face and giant, made once. Returns false while his
+  // figure is not loaded.
+  function seat(k, name) {
+    var face = stage.faces[k];
+    if (face.name === name) return true;
     var F = window.SightlineFigures;
-    if (!F) return false;
-    for (var i = 0; i < bays.length; i++) {
-      var bay = bays[i];
-      if (bay.real || bay.failed) continue;
-      var ready = false;
-      try { ready = F.ready(bay.def.key); } catch (e) { ready = false; }
-      if (!ready) { bay.failed = true; continue; }   // not built in this load: his placeholder stays
-      try {
-        setGiant(bay, F.create(bay.def.key), true);
-      } catch (e) {
-        console.error('Sightline: could not place ' + bay.def.key, e);
-        bay.failed = true;
-      }
-      return true;
+    if (!F || !F.ready(name)) return false;
+    var id = k + ':' + name;
+    if (!seated[id]) {
+      var fig = F.create(name);
+      fig.object.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        if (id === '0:kern') o.layers.enable(MASK_LAYER);
+      });
+      fig.name = name;
+      seated[id] = fig;
     }
-    return false;
+    if (face.giant) face.seat.remove(face.giant.object);
+    face.giant = seated[id];
+    face.name = name;
+    face.seat.add(face.giant.object);
+    dress(face, GIANTS[name]);
+    return true;
   }
 
   // ── Frame ───────────────────────────────────────────────────────────────
-  var target = new T.Vector3();
-  function life(t) {
-    bays.forEach(function (bay, k) {
-      var ph = k * 1.7;
-      bay.key.intensity = LIGHT.key * (0.92 + 0.08 * Math.sin(t * 0.6 + ph) + 0.03 * Math.sin(t * 2.3 + ph * 2));
-      bay.key.target.position.set(bay.keyAim.x + 0.7 * Math.sin(t * 0.23 + ph), bay.keyAim.y + 0.5 * Math.sin(t * 0.31 + ph), bay.keyAim.z);
-      bay.rim.intensity = LIGHT.rim * (0.9 + 0.1 * Math.sin(t * 0.43 + ph * 1.3));
-      bay.cloth.material.uniforms.uTime.value = t + k * 13;
-      bay.shaft.material.uniforms.uTime.value = t + k * 7;
-      bay.shaft.material.uniforms.uGain.value = LIGHT.shaft * (0.8 + 0.2 * Math.sin(t * 0.37 + ph));
-      bay.dust.material.uniforms.uTime.value = t + k * 31;
+  var mixed = new T.Color();
+  // view.hue: [from, to, mix]: the room's light, between two giants' colours
+  function life(view) {
+    var t = view.t, a = GIANTS[view.hue[0]], b = GIANTS[view.hue[1]] || a, m = view.hue[2];
+    mixed.copy(a.color).lerp(b.color, m);
+    var side = a.side + (b.side - a.side) * m;
+    var st = stage;
+    st.key.color.copy(mixed);
+    st.key.intensity = LIGHT.key * (0.92 + 0.08 * Math.sin(t * 0.6) + 0.03 * Math.sin(t * 2.3));
+    st.key.position.set(7 * side, 27, 17);
+    st.key.target.position.set(0.7 * Math.sin(t * 0.23), DIM.plinthH + 6 + 0.5 * Math.sin(t * 0.31), DIM.standZ);
+    st.wash.color.copy(mixed);
+    // the shaft swings to the open side with the light
+    var from = new T.Vector3(5 * side, DIM.top - 2, 5), to = new T.Vector3(0.8 * side, 0, 1.5);
+    st.shaft.position.copy(from).add(to).multiplyScalar(0.5);
+    st.shaft.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), from.clone().sub(to).normalize());
+    st.shaft.scale.y = from.distanceTo(to) / 34;
+    st.shaft.material.uniforms.uHue.value.copy(mixed);
+    st.shaft.material.uniforms.uTime.value = t;
+    st.shaft.material.uniforms.uGain.value = LIGHT.shaft * (0.8 + 0.2 * Math.sin(t * 0.37));
+    st.dust.material.uniforms.uHue.value.copy(mixed).lerp(new T.Color(1, 1, 1), 0.45);
+    st.dust.material.uniforms.uTime.value = t;
+    // each face's rim lights its own giant while it faces the room, and goes as it turns away
+    st.faces.forEach(function (face, k) {
+      var facing = Math.cos(view.angle + k * Math.PI);
+      face.rim.intensity = LIGHT.rim * (0.9 + 0.1 * Math.sin(t * 0.43 + k * 2.2)) * Math.max(0, Math.min(1, 0.15 + facing));
+      face.cloth.material.uniforms.uTime.value = t + k * 13;
     });
   }
 
-  // view: { x, y, z, fov, horizon, reveal, t, moves: [4] }
-  function render(view) {
-    life(view.t);
-    bays.forEach(function (bay, k) { bay.giant.update(view.t, view.moves[k] || 0); });
-
+  var drawn = null;      // the lens of the last frame drawn
+  function aim(view) {
     camera.fov = view.fov;
     camera.aspect = size.w / size.h;
     camera.position.set(view.x, view.y, view.z);
@@ -550,12 +558,22 @@
     camera.projectionMatrix.elements[9] = 2 * view.horizon - 1;   // a shift lens: the eye line sits `horizon` down the frame
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
+  }
+
+  // view: { x, y, z, fov, horizon, reveal, t, angle, hue: [from, to, mix], moves: [face 0, face 1], fall }
+  function render(view) {
+    stage.group.rotation.y = view.angle;
+    life(view);
+    stage.faces.forEach(function (face, k) { if (face.giant) face.giant.update(view.t, view.moves[k] || 0); });
+    aim(view);
+    drawn = view;
 
     var px = size.w * size.pr, py = size.h * size.pr;
+    var dustPx = py / (2 * Math.tan(camera.fov * Math.PI / 360));
     // the reflection: the world mirrored under the floor
     world.scale.y = -1;
     floor.visible = false;
-    bays.forEach(function (bay) { bay.dust.material.uniforms.uPx.value = py * 0.5 / (2 * Math.tan(camera.fov * Math.PI / 360)); });
+    stage.dust.material.uniforms.uPx.value = dustPx * 0.5;
     renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(rt.refl);
     renderer.render(scene, camera);
@@ -572,7 +590,7 @@
 
     // the room
     fs.res.value.set(px, py);
-    bays.forEach(function (bay) { bay.dust.material.uniforms.uPx.value = py / (2 * Math.tan(camera.fov * Math.PI / 360)); });
+    stage.dust.material.uniforms.uPx.value = dustPx;
     renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(rt.main);
     renderer.render(scene, camera);
@@ -607,6 +625,21 @@
     f.tFlat.value = rt.flat.texture;
     f.uReveal.value = view.reveal;
     f.uTime.value = view.t;
+    f.uFall.value = view.fall || 0;
+    pass(fs.final, null);
+  }
+
+  // Paper only: the opening shot before Kern has arrived.
+  function paper() {
+    fs.final.uniforms.uReveal.value = 0;
+    renderer.setRenderTarget(rt.flat);
+    renderer.setClearColor(0x000000, 1);
+    renderer.clear();
+    renderer.setClearColor(0x1c1612, 1);
+    fs.final.uniforms.tFlat.value = rt.flat.texture;
+    fs.final.uniforms.tLit.value = rt.flat.texture;
+    fs.final.uniforms.tBloom.value = rt.flat.texture;
+    fs.final.uniforms.tBloom2.value = rt.flat.texture;
     pass(fs.final, null);
   }
 
@@ -656,7 +689,8 @@
 
   // dust and shafts have no surface: out of the passes that draw only surfaces
   function airborne(on) {
-    bays.forEach(function (bay) { bay.dust.visible = on; bay.shaft.visible = on; });
+    stage.dust.visible = on;
+    stage.shaft.visible = on;
   }
 
   var v = new T.Vector3();
@@ -666,9 +700,56 @@
     return { x: (v.x + 1) / 2 * size.w, y: (1 - v.y) / 2 * size.h, behind: v.z > 1 };
   }
 
+  // The screen box (CSS px) of a giant on face 0 through a lens: every point of his solid,
+  // projected; before he has arrived, his outline's box on his middle plane (`plane`, metres
+  // from his feet).
+  function rectOf(lens, plane) {
+    var face = stage.faces[0];
+    stage.group.updateMatrixWorld(true);
+    aim(lens);
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    var add = function () {
+      v.project(camera);
+      var sx = (v.x + 1) / 2 * size.w, sy = (1 - v.y) / 2 * size.h;
+      if (sx < x0) x0 = sx; if (sx > x1) x1 = sx;
+      if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
+    };
+    if (face.giant) {
+      face.giant.object.traverse(function (o) {
+        if (!o.isMesh || o.geometry.type === 'PlaneGeometry') return;      // his solid, not his eye paint
+        var p = o.geometry.attributes.position;
+        for (var i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); add(); }
+      });
+    } else {
+      [[plane.x0, 0], [plane.x1, 0], [plane.x0, plane.h], [plane.x1, plane.h]].forEach(function (c) {
+        v.set(c[0], c[1], 0).applyMatrix4(face.seat.matrixWorld);
+        add();
+      });
+    }
+    if (drawn) aim(drawn);
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  }
+
+  // The giant under a point (CSS px) as last drawn, or null; the wall hides the one behind it.
+  var caster = null, ndc = null;
+  function pick(x, y) {
+    caster = caster || new T.Raycaster();
+    ndc = ndc || new T.Vector2();
+    ndc.set(x / size.w * 2 - 1, 1 - y / size.h * 2);
+    caster.setFromCamera(ndc, camera);
+    var targets = stage.blockers.concat(stage.faces.map(function (f) { return f.giant && f.giant.object; }).filter(Boolean));
+    var hit = caster.intersectObjects(targets, true)[0];
+    if (!hit) return null;
+    for (var o = hit.object; o; o = o.parent) {
+      for (var k = 0; k < 2; k++) if (stage.faces[k].giant && o === stage.faces[k].giant.object) return stage.faces[k].name;
+    }
+    return null;
+  }
+
   window.SightlineHall = {
-    DIM: DIM, BAYS: BAYS, init: init, adoptNext: adoptNext, resize: resize, render: render, project: project,
-    giants: function () { return bays.map(function (b) { return { name: b.def.key, real: b.real, placeholder: !b.real }; }); },
-    giantObject: function (k) { return bays[k].giant.object; }   // for checks: the giant's own pose
+    DIM: DIM, GIANTS: GIANTS, init: init, resize: resize, render: render, paper: paper, seat: seat,
+    project: project, rectOf: rectOf, pick: pick,
+    seated: function () { return stage.faces.map(function (f) { return f.name; }); },
+    giantObject: function (k) { return stage.faces[k].giant && stage.faces[k].giant.object; }   // for checks: a giant's own pose
   };
 })();

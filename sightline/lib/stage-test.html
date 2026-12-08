@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!-- Written by tm/frontend (claude-opus-5-5). The stage alone, for its builder: loads lib/manifest.json the
+     way the page does, starts window.SightlineStage on a full window canvas and plays it.
+     ?capture: the clock waits for SightlineStage.tick(ms). ?hold: stays on the opening shot.
+     ?exit=<ms>: falls away that long after play. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightline stage test</title>
+<meta name="robots" content="noindex">
+<style>
+  html, body { margin: 0; height: 100%; background: #f1f1ee; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script>
+(async function () {
+  'use strict';
+  var q = window.location.search;
+  var manifest = await (await fetch('manifest.json', { cache: 'no-store' })).json();
+  var stage = null, log = window.stageLog = [];
+  window.addEventListener('sightline:stage-ready', function () { log.push(['ready', stage && stage.state().time]); if (!/[?&]hold\b/.test(q)) go(); });
+  window.addEventListener('sightline:giant', function (e) { log.push(['giant', e.detail.name, stage.state().time]); });
+  function go() {
+    if (go.done) return;
+    go.done = true;
+    stage.play();
+    var m = /[?&]exit=(\d+)/.exec(q);
+    if (m) setTimeout(function () { stage.exit(); }, +m[1]);
+  }
+  for (var a of manifest.assets) {
+    var res = await fetch('../' + a.url, { cache: 'no-store' });
+    var buf = await res.arrayBuffer();
+    if (a.kind === 'script') {
+      var s = document.createElement('script');
+      s.textContent = new TextDecoder().decode(buf);
+      document.head.appendChild(s);
+      stage = window.SightlineStage;
+      stage.init(document.getElementById('stage'));
+    } else {
+      stage.provide(a.id, buf);
+    }
+  }
+})();
+</script>
+</body>
+</html>
