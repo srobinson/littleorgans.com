@@ -1,7 +1,7 @@
 // Sightline figures: the cutting. Turns a giant's Hall outline into solid pieces.
 //
-// Run once by bake.cjs (node) to write baked-<name>.js, and live by preview.html?live=1 while a
-// giant is being tuned. The page itself never runs it: figures.js builds from the baked data.
+// Run once by bake.cjs (node) to write <name>.bin, the giant as the page loads him. The page
+// itself never runs it: figures.js builds from that file.
 //
 // Each part keeps its Hall outline, so from the front he is the Hall figure. Every point inside
 // stands off the middle plane by how far it is from the edge, up to `depth`: one plane to each
