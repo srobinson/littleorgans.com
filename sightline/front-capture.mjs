@@ -279,7 +279,7 @@ async function accuracy(dir, serveLog, outMd, outMp4, sha, title = 'a cold load 
   const lines = [
     'Written by tm/frontend (claude-opus-5-5).', '',
     `# Loader accuracy: ${title}`, '',
-    `Commit \`${sha}\`. One cold load of \`http://127.0.0.1:8773/sightline/\` in a fresh headless Chrome for Testing 156 profile (no cache), served by \`sightline/front-serve.py\`, which logs the body bytes it writes per request. Made with \`node sightline/front-capture.mjs loader\` then \`accuracy\`; \`${path.basename(outMp4)}\` is the page's own screencast of the same load.`, '',
+    `Commit \`${sha}\`. One cold load of \`http://127.0.0.1:8773/\` in a fresh headless Chrome for Testing 156 profile (no cache), served by \`sightline/front-serve.py\`, which logs the body bytes it writes per request. Made with \`node sightline/front-capture.mjs loader\` then \`accuracy\`; \`${path.basename(outMp4)}\` is the page's own screencast of the same load.`, '',
     '## First paint, before any fetch', '',
     `Read from the page's own Performance timeline (ms from navigation): the document had arrived at ${doc[1].toFixed(0)} ms; first paint at ${(paint['first-paint'] || NaN).toFixed(0)} ms and first contentful paint at ${(paint['first-contentful-paint'] || NaN).toFixed(0)} ms; the first fetch after the document, \`${firstFetch ? new URL(firstFetch[0]).pathname : 'none'}\`, began at ${firstFetch ? firstFetch[1].toFixed(0) : 'n/a'} ms, ${firstFetch ? (firstFetch[1] - paint['first-paint']).toFixed(0) : 'n/a'} ms after first paint. Requests DevTools saw sent by first paint: ${netAt(paint['first-paint']).map((p) => '\`' + p + '\`').join(', ')}.`, '',
     '## The total at 100 percent', '',
@@ -287,7 +287,7 @@ async function accuracy(dir, serveLog, outMd, outMp4, sha, title = 'a cold load 
     `- Server log, every request of the load: **${sum.toLocaleString('en-US')} bytes** of body in ${served.length} requests.`,
     `- ${total === sum ? 'Equal, to the byte.' : `Difference: ${(sum - total).toLocaleString('en-US')} bytes.`}`, '',
     '| Request | Server body bytes | Loader counted it as |', '|---|---:|---|',
-    ...served.map((q) => `| \`${q.path}\` | ${q.body.toLocaleString('en-US')} | ${/manifest\.json$/.test(q.path) ? 'the manifest, streamed' : /^\/sightline\/(\?.*)?$/.test(q.path) ? 'the page itself (Resource Timing)' : 'a manifest asset, streamed'} |`), '',
+    ...served.map((q) => `| \`${q.path}\` | ${q.body.toLocaleString('en-US')} | ${/manifest\.json(\?.*)?$/.test(q.path) ? 'the manifest, streamed' : /^\/(\?.*)?$/.test(q.path) ? 'the page itself (Resource Timing)' : 'a manifest asset, streamed'} |`), '',
     '## Percent and time left against real arrival', '',
     `Times are seconds from navigation, read every 50 ms or so while the load ran. "Arrived" is every body byte the browser had received by then from the server (DevTools \`Network.dataReceived\`), "loader counted" what the page had counted, "loader shows" its line of words. The last byte arrived at ${lastByte.toFixed(2)} s; "really left" is the time from each row to it.`, '',
     `The words are rewritten every 150 ms so they can be read, and hold still while the stage's script runs and sets up on the main thread (${(done && done.cost || []).map((c) => `${c[0]} ${Math.round(c[2])} ms`).join(', ')}); the line under Kern follows the counted bytes every frame.`, '',

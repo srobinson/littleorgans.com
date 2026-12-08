@@ -4,8 +4,9 @@
 //
 // <dir> holds node_modules with three@0.170.0 (a scratch install, never in the fork). Needs
 // cwebp on PATH for the eye paint. Runs art.js, eyes.js, delaunay.js, figures.js and sculpt.js as a page
-// would and writes <name>.bin beside them, in the layout figures.js reads (see unpack there).
-// Then run sightline/lib/build.mjs, which writes the manifest with the new sizes.
+// would and writes <name>.bin to assets/sightline/ (where the page fetches it), in the layout
+// figures.js reads (see unpack there).
+// Then run sightline/lib/build.mjs, which writes the manifest with the new sizes and versions.
 'use strict';
 
 const fs = require('fs');
@@ -16,6 +17,7 @@ const zlib = require('zlib');
 const { execFileSync } = require('child_process');
 
 const here = __dirname;
+const out = path.join(here, '..', '..', 'assets', 'sightline');   // the page's runtime files (build.mjs OUT)
 const args = process.argv.slice(2);
 const at = args.indexOf('--deps');
 if (at < 0 || !args[at + 1]) throw new Error('bake.cjs: pass --deps <dir with node_modules/three>');
@@ -171,7 +173,7 @@ names.forEach((name) => {
   if (cut.eye) cut.eye.z.forEach((z) => w.deltas(z, 10 * MM));
   const raw = Buffer.concat([Buffer.from(w.bytes)].concat(paint));
   const packed = zlib.deflateRawSync(raw, { level: 9, memLevel: 9, windowBits: 15 });
-  fs.writeFileSync(path.join(here, name + '.bin'), packed);
+  fs.writeFileSync(path.join(out, name + '.bin'), packed);
   const points = pieces.reduce((s, p) => s + p.n, 0), triangles = pieces.reduce((s, p) => s + p.t, 0);
   console.log(name + ': ' + points + ' points, ' + triangles + ' front triangles, ' + packed.length + ' bytes, ' + (Date.now() - started) + ' ms');
 });

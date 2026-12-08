@@ -4,15 +4,19 @@
 //   node sightline/lib/build.mjs --deps <dir>
 //
 // <dir> holds node_modules with three@0.170.0 and esbuild (a scratch install, never in the fork).
-// Writes lib/stage.min.js: three.js r170 cut to what the stage uses (MIT, lib/three.LICENSE), then
-// figures/delaunay.js, figures/figures.js, hall.js and lib/turntable.js, minified. Then lib/manifest.json: that script,
-// each giant's figures/<name>.bin (bake.cjs), then the page's faces and pictures (index.html fetches
-// nothing itself), in load order, with their exact sizes on disk. Rerun front-inline.py after it.
+// Writes /assets/sightline/stage.min.js: three.js r170 cut to what the stage uses (MIT,
+// three.LICENSE beside it), then figures/delaunay.js, figures/figures.js, hall.js and lib/turntable.js,
+// minified. Then /assets/sightline/manifest.json: that script, each giant's /assets/sightline/<name>.bin
+// (bake.cjs), then the page's faces and pictures (index.html fetches nothing itself), in load order,
+// with their exact sizes on disk. Its URLs are root absolute, and the stage's and the giants' carry
+// ?v=<the first 8 hex of the file's sha256>, so a browser's cached copy (4 h) never pairs with a newer
+// page. Rerun front-inline.py after it: it versions the manifest's own URL the same way.
 //
 // The cut: only the three.js classes the stage's sources name (`T.<Name>`) are bundled; shader
 // code is kept only for the materials the stage draws with (basic, standard and physical, and the
 // shadow depth passes) and loses its comments and indents; WebXR and PMREM, which the stage never
 // starts, are left out.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -20,6 +24,8 @@ import { fileURLToPath } from 'node:url';
 
 const lib = path.dirname(fileURLToPath(import.meta.url));
 const site = path.dirname(lib);
+const root = path.dirname(site);
+const OUT = '/assets/sightline/';   // the stage's runtime files, as the page fetches them (and their place under the root)
 const args = process.argv.slice(2);
 const deps = args[args.indexOf('--deps') + 1];
 if (args.indexOf('--deps') < 0 || !deps) throw new Error('build.mjs: pass --deps <dir with node_modules/three and esbuild>');
@@ -33,11 +39,11 @@ const SOURCES = ['figures/delaunay.js', 'figures/figures.js', 'hall.js', 'lib/tu
 const GIANTS = [['kern', 'Kern'], ['quoin', 'Quoin'], ['heft', 'Heft'], ['ply', 'Ply']];
 // the live home's faces (site.css's @font-face, which front-inline.py leaves out) and the page's pictures
 const PAGE = [
-  { id: 'barlow-500', url: '../assets/fonts/Barlow-Medium.woff2', kind: 'font', family: 'Barlow', weight: 500 },
-  { id: 'barlow-400', url: '../assets/fonts/Barlow-Regular.woff2', kind: 'font', family: 'Barlow', weight: 400 },
-  { id: 'barlow-sc-600', url: '../assets/fonts/BarlowSemiCondensed-SemiBold.woff2', kind: 'font', family: 'Barlow Semi Condensed', weight: 600 },
-  { id: 'one-job', url: '../assets/room/one-job.svg', kind: 'image' },
-  { id: 'briefing', url: '../assets/room/briefing.svg', kind: 'image' }
+  { id: 'barlow-500', url: '/assets/fonts/Barlow-Medium.woff2', kind: 'font', family: 'Barlow', weight: 500 },
+  { id: 'barlow-400', url: '/assets/fonts/Barlow-Regular.woff2', kind: 'font', family: 'Barlow', weight: 400 },
+  { id: 'barlow-sc-600', url: '/assets/fonts/BarlowSemiCondensed-SemiBold.woff2', kind: 'font', family: 'Barlow Semi Condensed', weight: 600 },
+  { id: 'one-job', url: '/assets/room/one-job.svg', kind: 'image' },
+  { id: 'briefing', url: '/assets/room/briefing.svg', kind: 'image' }
 ];
 // the shader programs the stage compiles (ShaderChunk keys), and the chunks WebGLProgram adds itself
 const PROGRAMS = ['meshbasic', 'meshphysical', 'depth', 'distanceRGBA'];
@@ -147,15 +153,17 @@ const three = await esbuild.build({
   legalComments: 'none', write: false, plugins: [cut], logLevel: 'error'
 });
 const own = await Promise.all(sources.map((text) => esbuild.transform(text, { minify: true, target: 'chrome110', legalComments: 'none' })));
-const banner = '/* Sightline stage. three.js r170, cut to what the stage uses: MIT, Copyright 2010-2024 three.js authors, see lib/three.LICENSE. Delaunator 5.1.0 in delaunay.js: ISC, Copyright (c) 2026 Mapbox. Then figures.js, hall.js, turntable.js. Built by lib/build.mjs. */\n';
+const banner = '/* Sightline stage. three.js r170, cut to what the stage uses: MIT, Copyright 2010-2024 three.js authors, see ' + OUT + 'three.LICENSE. Delaunator 5.1.0 in delaunay.js: ISC, Copyright (c) 2026 Mapbox. Then figures.js, hall.js, turntable.js. Built by sightline/lib/build.mjs. */\n';
 const script = banner + three.outputFiles[0].text + own.map((o) => o.code).join('');
-fs.writeFileSync(path.join(lib, 'stage.min.js'), script);
+const onDisk = (url) => path.join(root, url);
+fs.writeFileSync(onDisk(OUT + 'stage.min.js'), script);
 
 // ── The manifest ────────────────────────────────────────────────────────────
-const sizeOf = (url) => fs.statSync(path.join(site, url)).size;
-const assets = [{ id: 'three', label: 'the hall', url: 'lib/stage.min.js', bytes: sizeOf('lib/stage.min.js'), kind: 'script' }]
-  .concat(GIANTS.map(([id, label]) => ({ id: id, label: label, url: 'figures/' + id + '.bin', bytes: sizeOf('figures/' + id + '.bin'), kind: 'binary' })))
+const sizeOf = (url) => fs.statSync(onDisk(url)).size;
+const versioned = (url) => url + '?v=' + crypto.createHash('sha256').update(fs.readFileSync(onDisk(url))).digest('hex').slice(0, 8);
+const assets = [{ id: 'three', label: 'the hall', url: versioned(OUT + 'stage.min.js'), bytes: sizeOf(OUT + 'stage.min.js'), kind: 'script' }]
+  .concat(GIANTS.map(([id, label]) => ({ id: id, label: label, url: versioned(OUT + id + '.bin'), bytes: sizeOf(OUT + id + '.bin'), kind: 'binary' })))
   .concat(PAGE.map((a) => Object.assign({ id: a.id, label: 'the page', url: a.url, bytes: sizeOf(a.url) }, a)));
-fs.writeFileSync(path.join(lib, 'manifest.json'), JSON.stringify({ assets: assets }, null, 2) + '\n');
+fs.writeFileSync(onDisk(OUT + 'manifest.json'), JSON.stringify({ assets: assets }, null, 2) + '\n');
 console.log('three classes: ' + names.length + ', shader chunks kept: ' + keep.size + ' of ' + Object.keys(chunkFile).length);
 assets.forEach((a) => console.log(a.url + ': ' + a.bytes + ' bytes'));

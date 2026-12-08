@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Written by tm/frontend (claude-opus-5-5). The stage alone, for its builder: loads lib/manifest.json the
+<!-- Written by tm/frontend (claude-opus-5-5). The stage alone, for its builder: loads /assets/sightline/manifest.json the
      way the page does, starts window.SightlineStage on a full window canvas and plays it.
      ?capture: the clock waits for SightlineStage.tick(ms). ?hold: stays on the opening shot.
      ?exit=<ms>: goes back and away that long after play. The page's faces and pictures it fetches and leaves. -->
@@ -19,7 +19,7 @@
 (async function () {
   'use strict';
   var q = window.location.search;
-  var manifest = await (await fetch('manifest.json', { cache: 'no-store' })).json();
+  var manifest = await (await fetch('/assets/sightline/manifest.json', { cache: 'no-store' })).json();
   var stage = null, log = window.stageLog = [];
   window.addEventListener('sightline:stage-ready', function () { log.push(['ready', stage && stage.state().time]); if (!/[?&]hold\b/.test(q)) go(); });
   window.addEventListener('sightline:giant', function (e) { log.push(['giant', e.detail.name, stage.state().time]); });
@@ -31,7 +31,7 @@
     if (m) setTimeout(function () { stage.exit(); }, +m[1]);
   }
   for (var a of manifest.assets) {
-    var res = await fetch('../' + a.url, { cache: 'no-store' });
+    var res = await fetch(a.url, { cache: 'no-store' });
     var buf = await res.arrayBuffer();
     if (a.kind === 'script') {
       var s = document.createElement('script');

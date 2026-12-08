@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "rm -rf dist && mkdir -p dist/assets/room && cp -R writing index.html 404.html favicon.ico apple-touch-icon.png dist/ && cd assets && out=../dist/assets && cp -R fonts logo share *.css $out/ && cp room/*.svg $out/room/ && rm -f ../dist/writing/sources.md",
+  "buildCommand": "sh build.sh",
   "outputDirectory": "dist",
   "git": {
     "deploymentEnabled": {

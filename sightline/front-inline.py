@@ -1,6 +1,6 @@
 # Written by tm/frontend (claude-opus-5-5).
-# Writes everything first paint needs into index.html, between its markers, so nothing waits on the
-# network before Kern is up:
+# Writes everything first paint needs into the home (index.html at the repository root), between its
+# markers, so nothing waits on the network before Kern is up:
 #   loader-kern   the loader's flat Kern: the live home's Kern (assets/room/source/rigs.py, kern),
 #                 his upper body as the rig draws it, leaning into a walk cycle of FRAMES drawings a
 #                 step (walk_poses: thigh and shin, planted feet, a bob and a nod), standing side on,
@@ -11,12 +11,14 @@
 #                 they are ready at first paint (a data URL @font-face still loads a frame late)
 #   favicon       /favicon.ico as a data URL
 #   style         assets/site.css without its @font-face rules (the loader brings the faces), then sightline.css
-#   script        sightline.js
-# Rerun after changing any of them, and after lib/build.mjs (the labels in the words come from
-# lib/manifest.json).
+#   script        sightline.js, its MANIFEST given ?v=<the first 8 hex of the manifest's sha256>, so a
+#                 browser's cached manifest (4 h) never pairs with a newer page
+# Rerun after changing any of them, and after lib/build.mjs (the labels in the words and the
+# version come from assets/sightline/manifest.json).
 #
 # Run from the repository root: python3 sightline/front-inline.py (needs shapely and fontTools).
 import base64
+import hashlib
 import io
 import json
 import math
@@ -63,6 +65,7 @@ STATUS_FONT = ROOT / "assets" / "fonts" / "Barlow-Medium.woff2"
 # every word sightline.js's words() can write, besides the manifest's labels
 STATUS = "Loading Loaded the page · 0123456789 ., KB MB % about s under a second Could not load the hall. Reload to try again."
 SITE = pathlib.Path(__file__).resolve().parent
+MANIFEST = "/assets/sightline/manifest.json"   # sightline.js MANIFEST, as the page fetches it
 
 # The turn to face us. The standing rig is drawn side on (x forward, z up); each block is given a
 # width across him (y, his left positive), and seen from YAW degrees round each block's outline is
@@ -329,10 +332,14 @@ def main():
     svg = (f'<svg id="kern" class="kern" viewBox="0 0 {w} {h}" data-hip="{hip}" data-step="{step}" '
            f'data-advance="{",".join(f"{a:g}" for a in advance)}" data-stand="{stand}" '
            f'data-turn="{",".join(map(str, turn))}" data-first="{first}" style="--hip:{hip:g};--tall:{h}" aria-hidden="true">{paths}</svg>')
-    labels = " ".join(a["label"] for a in json.loads((SITE / "lib" / "manifest.json").read_text())["assets"])
+    manifest = (ROOT / MANIFEST.lstrip("/")).read_bytes()
+    labels = " ".join(a["label"] for a in json.loads(manifest)["assets"])
     site_css = re.sub(r"@font-face\s*\{[^}]*\}\s*", "", (ROOT / "assets" / "site.css").read_text())
     css = site_css + "\n" + (SITE / "sightline.css").read_text()
-    script = (SITE / "sightline.js").read_text()
+    script, n = re.subn(rf"(var MANIFEST = '{re.escape(MANIFEST)})'",
+                        lambda m: f"{m.group(1)}?v={hashlib.sha256(manifest).hexdigest()[:8]}'", (SITE / "sightline.js").read_text())
+    if n != 1:
+        sys.exit(f"front-inline.py: sightline.js has no var MANIFEST = '{MANIFEST}'")
     if "</script" in script or "</style" in css:
         sys.exit("front-inline.py: a closing tag inside what is inlined")
     icon = '<link rel="icon" href="data:image/x-icon;base64,' + base64.b64encode((ROOT / "favicon.ico").read_bytes()).decode() + '">'
@@ -343,7 +350,7 @@ def main():
         "style": "<style>\n" + css + "</style>",
         "script": "<script>\n" + script + "</script>",
     }
-    page = SITE / "index.html"
+    page = ROOT / "index.html"
     text = page.read_text()
     for marker, inner in parts.items():
         text = splice(text, marker, inner)

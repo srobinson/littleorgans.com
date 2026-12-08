@@ -1,4 +1,4 @@
-// Sightline round 3: the page layer of the littleorgans.com home prototype.
+// Sightline: the page layer of the littleorgans.com home (/, index.html at the repository root).
 // Written by tm/frontend (claude-opus-5-5).
 //
 // What people land on: the live home's logo and door line in their own places and a small flat
@@ -24,7 +24,7 @@
   'use strict';
 
   var search = window.location.search;
-  var MANIFEST = 'lib/manifest.json';
+  var MANIFEST = '/assets/sightline/manifest.json';   // front-inline.py adds ?v=<its version> as it inlines this
 
   var TITLES = { kern: ['Kern', 'Marketing'], quoin: ['Quoin', 'Operations'], heft: ['Heft', 'Builder'], ply: ['Ply', 'PR'] };
 
