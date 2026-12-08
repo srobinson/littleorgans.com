@@ -3,7 +3,7 @@
 //   node sightline/figures/bake.cjs --deps <dir> [name ...]     (all four when none is named)
 //
 // <dir> holds node_modules with three@0.170.0 (a scratch install, never in the fork). Needs
-// cwebp on PATH for the eye paint. Runs art.js, eyes.js, figures.js and sculpt.js as a page
+// cwebp on PATH for the eye paint. Runs art.js, eyes.js, delaunay.js, figures.js and sculpt.js as a page
 // would and writes <name>.bin beside them, in the layout figures.js reads (see unpack there).
 // Then run sightline/lib/build.mjs, which writes the manifest with the new sizes.
 'use strict';
@@ -26,7 +26,7 @@ const context = { console: console };
 context.window = context;
 vm.createContext(context);
 context.THREE = require(path.join(deps, 'node_modules/three/build/three.cjs'));
-['art.js', 'eyes.js', 'figures.js', 'sculpt.js'].forEach((file) => {
+['art.js', 'eyes.js', 'delaunay.js', 'figures.js', 'sculpt.js'].forEach((file) => {
   const full = path.join(here, file);
   vm.runInContext(fs.readFileSync(full, 'utf8'), context, { filename: full });
 });
@@ -89,6 +89,36 @@ function ordered(piece) {
   };
 }
 
+// A piece's triangles as the page will find them: of the Delaunay triangles of his points (in
+// whole millimetres, delaunay.js, the page runs the same), which he keeps, as runs of left out
+// and kept in turn; and the few the triangulation does not give, or gives the other way round
+// (a sliver whose turn the millimetres flipped), each written out.
+function kept(p) {
+  const coords = new Float64Array(p.n * 2);
+  for (let i = 0; i < p.n; i++) { coords[2 * i] = p.xs[i]; coords[2 * i + 1] = p.ys[i]; }
+  const found = context.SightlineDelaunay(coords);
+  const key = (t) => t.join(',');
+  const mine = new Set(p.tris.map(key)), used = new Set();
+  const runs = [];
+  let keepRun = false, run = 0;
+  for (let i = 0; i < found.length; i += 3) {
+    const t = turned(p, found[i], found[i + 1], found[i + 2]);
+    const keep = mine.has(key(t));
+    if (keep) used.add(key(t));
+    if (keep !== keepRun) { runs.push(run); run = 0; keepRun = keep; }
+    run++;
+  }
+  runs.push(run);
+  return [runs, p.tris.filter((t) => !used.has(key(t)))];
+}
+// a triangle counter-clockwise seen from +z, lowest point first (figures.js turns them the same)
+function turned(p, a, b, c) {
+  const area = (p.xs[b] - p.xs[a]) * (p.ys[c] - p.ys[a]) - (p.xs[c] - p.xs[a]) * (p.ys[b] - p.ys[a]);
+  let t = area > 0 ? [a, b, c] : [a, c, b];
+  while (t[0] > t[1] || t[0] > t[2]) t = [t[1], t[2], t[0]];
+  return t;
+}
+
 function webp(name, state) {
   const png = path.join(here, 'eye-' + name + (state === 'shut' ? '-shut' : '') + '.png');
   const out = path.join(os.tmpdir(), 'sightline-eye-' + process.pid + '.webp');
@@ -123,7 +153,7 @@ names.forEach((name) => {
   };
 
   const w = new Writer();
-  w.uint(1);
+  w.uint(2);
   const json = Buffer.from(JSON.stringify(head));
   w.uint(json.length);
   json.forEach((b) => w.bytes.push(b));
@@ -131,8 +161,12 @@ names.forEach((name) => {
   pieces.forEach((p) => w.deltas(p.top, 1));
   pieces.forEach((p) => w.deltas(p.mid, 1));
   pieces.forEach((p) => {
+    const [runs, extra] = kept(p);
+    w.uint(runs.length);
+    runs.forEach((r) => w.uint(r));
+    w.uint(extra.length);
     let last = 0;
-    p.tris.forEach((t) => { w.uint(t[0] - last); w.int(t[1] - t[0]); w.int(t[2] - t[0]); last = t[0]; });
+    extra.forEach((t) => { w.uint(t[0] - last); w.int(t[1] - t[0]); w.int(t[2] - t[0]); last = t[0]; });
   });
   if (cut.eye) cut.eye.z.forEach((z) => w.deltas(z, 10 * MM));
   const raw = Buffer.concat([Buffer.from(w.bytes)].concat(paint));

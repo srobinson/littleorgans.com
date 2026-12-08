@@ -177,13 +177,15 @@
 
   // ── A giant's file ─────────────────────────────────────────────────────────
   // <name>.bin, written by bake.cjs, is deflate-raw over:
-  //   u8 version (1); varint head length; head JSON: { parts: [{ name, parent, pivot: [x, y] m,
+  //   u8 version (2); varint head length; head JSON: { parts: [{ name, parent, pivot: [x, y] m,
   //   z m, pieces: [{ name, n points, t triangles }] }], eye: { rect, cols, rows } | null,
   //   paint: [bytes open, bytes shut] };
   //   then varints, piece after piece within each run: every point's x and y (zigzag deltas, mm,
   //   in Hilbert order), every point's rise `top`, every point's plane offset `mid` (zigzag deltas,
-  //   mm), every triangle (lowest corner first: its delta from the last one's, then the other two
-  //   from it, zigzag), the eye sheets' depths (zigzag deltas, 0.1 mm);
+  //   mm); every piece's triangles: which of the Delaunay triangles of his points he keeps (a count
+  //   of runs, then runs of left out and kept in turn), then the few the triangulation does not
+  //   give (a count, then each lowest corner first: its delta from the last one's, the other two
+  //   from it, zigzag); the eye sheets' depths (zigzag deltas, 0.1 mm);
   //   then the eye paint, open and shut, as WebP.
   // Lengths are whole millimetres, as the bake has always kept them: the solid is the one cut.
   // The wall is not stored: it runs along every edge only one triangle owns.
@@ -201,6 +203,12 @@
   };
 
   var MM = 1000;
+  // a triangle counter-clockwise seen from +z (bake.cjs keeps them so), into `tris` at `at`
+  function turned(tris, at, c, a, b, d) {
+    var area = (c[2 * b] - c[2 * a]) * (c[2 * d + 1] - c[2 * a + 1]) - (c[2 * d] - c[2 * a]) * (c[2 * b + 1] - c[2 * a + 1]);
+    tris[at] = a; tris[at + 1] = area > 0 ? b : d; tris[at + 2] = area > 0 ? d : b;
+    return at + 3;
+  }
   function wallsOf(tris, n) {
     var use = new Map(), walls = [];
     for (var i = 0; i < tris.length; i += 3) {
@@ -215,27 +223,37 @@
 
   function unpack(bytes) {
     var r = new Reader(bytes);
-    if (r.uint() !== 1) throw new Error('SightlineFigures: unknown file version');
+    if (r.uint() !== 2) throw new Error('SightlineFigures: unknown file version');
     var headLen = r.uint();
     var head = JSON.parse(new TextDecoder().decode(bytes.subarray(r.i, r.i + headLen)));
     r.i += headLen;
     var pieces = [];
     head.parts.forEach(function (part) { part.pieces.forEach(function (p) { pieces.push(p); }); });
     pieces.forEach(function (p) {
-      var xs = new Float32Array(p.n), ys = new Float32Array(p.n), x = 0, y = 0;
-      for (var i = 0; i < p.n; i++) { x += r.int(); y += r.int(); xs[i] = x / MM; ys[i] = y / MM; }
-      p.xs = xs; p.ys = ys;
+      var xs = new Float32Array(p.n), ys = new Float32Array(p.n), mm = new Float64Array(p.n * 2), x = 0, y = 0;
+      for (var i = 0; i < p.n; i++) { x += r.int(); y += r.int(); xs[i] = x / MM; ys[i] = y / MM; mm[2 * i] = x; mm[2 * i + 1] = y; }
+      p.xs = xs; p.ys = ys; p.mm = mm;
     });
     pieces.forEach(function (p) { p.top = r.deltas(p.n, MM); });
     pieces.forEach(function (p) { p.mid = r.deltas(p.n, MM); });
     pieces.forEach(function (p) {
-      var tris = p.n * 2 > 65535 ? new Uint32Array(p.t * 3) : new Uint16Array(p.t * 3), a = 0;
-      for (var i = 0; i < p.t; i++) {
-        a += r.uint();
-        tris[i * 3] = a; tris[i * 3 + 1] = a + r.int(); tris[i * 3 + 2] = a + r.int();
+      var tris = p.n * 2 > 65535 ? new Uint32Array(p.t * 3) : new Uint16Array(p.t * 3), at = 0, i;
+      var coords = p.mm;
+      var found = window.SightlineDelaunay(coords), runs = r.uint(), next = 0, keep = false;
+      for (var k = 0; k < runs; k++, keep = !keep) {
+        var len = r.uint();
+        for (i = next; keep && i < next + len; i++) at = turned(tris, at, coords, found[3 * i], found[3 * i + 1], found[3 * i + 2]);
+        next += len;
       }
+      var extra = r.uint(), a = 0;
+      for (i = 0; i < extra; i++) {
+        a += r.uint();
+        tris[at++] = a; tris[at++] = a + r.int(); tris[at++] = a + r.int();
+      }
+      if (at !== tris.length) throw new Error('SightlineFigures: ' + p.name + ' has ' + at / 3 + ' triangles of ' + p.t);
       p.tris = tris;
       p.walls = wallsOf(tris, p.n);
+      delete p.mm;
     });
     var eye = head.eye && { rect: head.eye.rect, cols: head.eye.cols, rows: head.eye.rows, z: [] };
     if (eye) {

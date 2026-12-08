@@ -16,10 +16,10 @@
   // Metres. The stage turns about x = 0, z = stage.z; at angle 0 face 0 looks down +z, at the visitor.
   var DIM = {
     plinthH: 1.1, standZ: -0.6,
-    stage: { z: -4, r: 8.8 },                         // the turntable: its axis and its radius
-    wall: { w: 16.4, h: 22.6, core: 0.4, reveal: 1 },  // the revolving wall: its core and the reveal round each cloth
-    wallZ: -16, top: 44, pierX: 13.6, pierHalf: 1.3, pierFront: 4,
-    doorX: 10.5, doorW: 0.9, doorH: 2.1,
+    stage: { z: -4, r: 8.3 },                         // the turntable: its axis and its radius
+    wall: { w: 15.6, h: 22.6, core: 0.4, reveal: 1 },  // the revolving wall: its core and the reveal round each cloth
+    wallZ: -13, top: 44, pierX: 10, pierHalf: 1.3, pierFront: 6.5, pierPitch: 19,
+    doorX: 7.3, doorW: 0.9, doorH: 2.1,
     hallX0: -70, hallX1: 70, floorZ1: 170
   };
   var HALF = DIM.wall.core / 2 + DIM.wall.reveal;     // the wall's half depth
@@ -375,7 +375,7 @@
     [-1, 1, -2, 2].forEach(function (k) {
       var depth = DIM.pierFront - DIM.wallZ;
       var pier = box(DIM.pierHalf * 2, DIM.top, depth, stoneMat);
-      pier.position.set(Math.sign(k) * (DIM.pierX + (Math.abs(k) - 1) * 19), DIM.top / 2, DIM.wallZ + depth / 2);
+      pier.position.set(Math.sign(k) * (DIM.pierX + (Math.abs(k) - 1) * DIM.pierPitch), DIM.top / 2, DIM.wallZ + depth / 2);
       world.add(pier);
     });
 
@@ -458,9 +458,12 @@
     // the key from high in front on the giant's open side; a soft wash on the piers and wall
     var mid = DIM.plinthH + 6;
     st.key = spot(world, '#ffffff', LIGHT.key, 0.3, 0.7, new T.Vector3(7, 27, 17), new T.Vector3(0, mid, DIM.standZ), true);
-    st.wash = new T.PointLight('#ffffff', LIGHT.wash, 0, 2);
-    st.wash.position.set(0, 13, 7);
-    world.add(st.wash);
+    st.wash = [-1, 1].map(function (side) {
+      var w = new T.PointLight('#ffffff', LIGHT.wash, 0, 2);
+      w.position.set(side * 7, 13, 7);
+      world.add(w);
+      return w;
+    });
 
     // a shaft from the skylight onto the giant's open side, and dust in it
     st.shaft = new T.Mesh(new T.CylinderGeometry(1.4, 4.6, 34, 48, 1, true), shaftMaterial());
@@ -529,7 +532,7 @@
     st.key.intensity = LIGHT.key * (0.92 + 0.08 * Math.sin(t * 0.6) + 0.03 * Math.sin(t * 2.3));
     st.key.position.set(7 * side, 27, 17);
     st.key.target.position.set(0.7 * Math.sin(t * 0.23), DIM.plinthH + 6 + 0.5 * Math.sin(t * 0.31), DIM.standZ);
-    st.wash.color.copy(mixed);
+    st.wash.forEach(function (w) { w.color.copy(mixed); });
     // the shaft swings to the open side with the light
     var from = new T.Vector3(5 * side, DIM.top - 2, 5), to = new T.Vector3(0.8 * side, 0, 1.5);
     st.shaft.position.copy(from).add(to).multiplyScalar(0.5);

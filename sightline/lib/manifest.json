@@ -4,35 +4,35 @@
       "id": "three",
       "label": "the hall",
       "url": "lib/stage.min.js",
-      "bytes": 455382,
+      "bytes": 415970,
       "kind": "script"
     },
     {
       "id": "kern",
       "label": "Kern",
       "url": "figures/kern.bin",
-      "bytes": 34822,
+      "bytes": 21888,
       "kind": "binary"
     },
     {
       "id": "quoin",
       "label": "Quoin",
       "url": "figures/quoin.bin",
-      "bytes": 51183,
+      "bytes": 31611,
       "kind": "binary"
     },
     {
       "id": "heft",
       "label": "Heft",
       "url": "figures/heft.bin",
-      "bytes": 57116,
+      "bytes": 35092,
       "kind": "binary"
     },
     {
       "id": "ply",
       "label": "Ply",
       "url": "figures/ply.bin",
-      "bytes": 40218,
+      "bytes": 25962,
       "kind": "binary"
     }
   ]

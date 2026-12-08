@@ -5,7 +5,7 @@
 //
 // <dir> holds node_modules with three@0.170.0 and esbuild (a scratch install, never in the fork).
 // Writes lib/stage.min.js: three.js r170 cut to what the stage uses (MIT, lib/three.LICENSE), then
-// figures/figures.js, hall.js and lib/turntable.js, minified. Then lib/manifest.json: that script
+// figures/delaunay.js, figures/figures.js, hall.js and lib/turntable.js, minified. Then lib/manifest.json: that script
 // and each giant's figures/<name>.bin (bake.cjs), in load order, with their exact sizes on disk.
 //
 // The cut: only the three.js classes the stage's sources name (`T.<Name>`) are bundled; shader
@@ -28,18 +28,64 @@ const threeSrc = path.join(modules, 'three/src');
 const version = JSON.parse(fs.readFileSync(path.join(modules, 'three/package.json'), 'utf8')).version;
 if (version !== '0.170.0') throw new Error('build.mjs: wants three 0.170.0, found ' + version);
 
-const SOURCES = ['figures/figures.js', 'hall.js', 'lib/turntable.js'];
+const SOURCES = ['figures/delaunay.js', 'figures/figures.js', 'hall.js', 'lib/turntable.js'];
 const GIANTS = [['kern', 'Kern'], ['quoin', 'Quoin'], ['heft', 'Heft'], ['ply', 'Ply']];
 // the shader programs the stage compiles (ShaderChunk keys), and the chunks WebGLProgram adds itself
 const PROGRAMS = ['meshbasic', 'meshphysical', 'depth', 'distanceRGBA'];
 const DIRECT = ['tonemapping_pars_fragment', 'colorspace_pars_fragment'];
+
+// Features no material on the stage ever turns on (no maps but the eye's, no environment, fog,
+// morphs, skins, instances or the physical extras beyond clearcoat): their #ifdef blocks go.
+const NEVER = new Set(('USE_TANGENT USE_IRIDESCENCE USE_IRIDESCENCEMAP USE_IRIDESCENCE_THICKNESSMAP USE_SHEEN ' +
+  'USE_SHEEN_COLORMAP USE_SHEEN_ROUGHNESSMAP USE_ANISOTROPY USE_ANISOTROPYMAP USE_DISPLACEMENTMAP USE_ENVMAP ' +
+  'ENVMAP_TYPE_CUBE_UV ENVMAP_TYPE_CUBE ENVMAP_MODE_REFLECTION ENVMAP_BLENDING_MULTIPLY ENV_WORLDPOS USE_LIGHTMAP ' +
+  'USE_TRANSMISSION USE_TRANSMISSIONMAP USE_THICKNESSMAP USE_CLEARCOAT_NORMALMAP USE_CLEARCOATMAP ' +
+  'USE_CLEARCOAT_ROUGHNESSMAP USE_ALPHAMAP USE_AOMAP USE_BATCHING USE_BATCHING_COLOR USE_EMISSIVEMAP ' +
+  'USE_SPECULAR_COLORMAP USE_SPECULAR_INTENSITYMAP USE_METALNESSMAP USE_NORMALMAP USE_NORMALMAP_OBJECTSPACE ' +
+  'USE_NORMALMAP_TANGENTSPACE USE_ROUGHNESSMAP USE_SKINNING USE_SPECULARMAP USE_COLOR_ALPHA USE_ALPHAHASH USE_BUMPMAP ' +
+  'USE_INSTANCING USE_INSTANCING_COLOR USE_INSTANCING_MORPH USE_MORPHTARGETS USE_MORPHNORMALS USE_MORPHCOLORS ' +
+  'USE_FOG FOG_EXP2 USE_LOGDEPTHBUF USE_DISPERSION USE_LIGHT_PROBES DECODE_VIDEO_TEXTURE DECODE_VIDEO_TEXTURE_EMISSIVE ' +
+  'USE_UV1 USE_UV2 USE_UV3 USE_COLOR').split(' '));
+const NEVER_IF = /^#(?:ifdef (\w+)|if defined\( ?(\w+) ?\))$/;
+
+// drop each `#ifdef X` block for X in NEVER, keeping its #else part; a block with #elif stays whole
+function unfeatured(lines) {
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = NEVER_IF.exec(lines[i]);
+    if (!m || !NEVER.has(m[1] || m[2])) { out.push(lines[i]); continue; }
+    let depth = 0, elseAt = -1, end = -1, elif = false;
+    for (let j = i + 1; j < lines.length; j++) {
+      const l = lines[j];
+      if (/^#if/.test(l)) depth++;
+      else if (/^#endif/.test(l)) { if (depth === 0) { end = j; break; } depth--; }
+      else if (depth === 0 && /^#else/.test(l)) elseAt = j;
+      else if (depth === 0 && /^#elif/.test(l)) elif = true;
+    }
+    if (end < 0 || elif) { out.push(lines[i]); continue; }
+    if (elseAt >= 0) out.push(...unfeatured(lines.slice(elseAt + 1, end)));
+    i = end;
+  }
+  return out;
+}
+
+// GLSL without comments, indents, blank lines or never used features; every line kept whole for
+// the preprocessor
+function tightGlsl(source) {
+  return source.replace(/`([^`]*)`/g, (all, body) => '`' + unfeatured(body
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .map((line) => line.replace(/\/\/.*$/, '').trim())
+    .filter(Boolean))
+    .join('\n') + '`');
+}
 
 // ── Which shader chunks are reachable ───────────────────────────────────────
 const chunkIndex = fs.readFileSync(path.join(threeSrc, 'renderers/shaders/ShaderChunk.js'), 'utf8');
 const chunkFile = {};      // chunk key -> file (ShaderChunk/<key>.glsl.js)
 for (const m of chunkIndex.matchAll(/import (\w+) from '\.\/ShaderChunk\/(\w+)\.glsl\.js';/g)) chunkFile[m[1]] = m[2];
 const programFiles = [...chunkIndex.matchAll(/import \* as (\w+) from '\.\/ShaderLib\/(\w+)\.glsl\.js';/g)].map((m) => m[2]);
-const glslOf = (file) => fs.readFileSync(file, 'utf8');
+const glslOf = (file) => tightGlsl(fs.readFileSync(file, 'utf8'));   // includes inside never used features do not count
 const keep = new Set();
 const walk = (text) => {
   for (const m of text.matchAll(/#include <(\w+)>/g)) {
@@ -51,16 +97,6 @@ const walk = (text) => {
 DIRECT.forEach((key) => { keep.add(key); walk(glslOf(path.join(threeSrc, 'renderers/shaders/ShaderChunk', key + '.glsl.js'))); });
 PROGRAMS.forEach((name) => walk(glslOf(path.join(threeSrc, 'renderers/shaders/ShaderLib', name + '.glsl.js'))));
 walk('#include <opaque_fragment>');   // hall.js's floor splices its reflection in before this one
-
-// GLSL without comments, indents or blank lines; every line kept whole for the preprocessor
-function tightGlsl(source) {
-  return source.replace(/`([^`]*)`/g, (all, body) => '`' + body
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .map((line) => line.replace(/\/\/.*$/, '').trim())
-    .filter(Boolean)
-    .join('\n') + '`');
-}
 
 const cut = {
   name: 'sightline-cut',
@@ -102,7 +138,7 @@ const three = await esbuild.build({
   legalComments: 'none', write: false, plugins: [cut], logLevel: 'error'
 });
 const own = await Promise.all(sources.map((text) => esbuild.transform(text, { minify: true, target: 'chrome110', legalComments: 'none' })));
-const banner = '/* Sightline stage. three.js r170, cut to what the stage uses: MIT, Copyright 2010-2024 three.js authors, see lib/three.LICENSE. Then figures.js, hall.js, turntable.js. Built by lib/build.mjs. */\n';
+const banner = '/* Sightline stage. three.js r170, cut to what the stage uses: MIT, Copyright 2010-2024 three.js authors, see lib/three.LICENSE. Delaunator 5.1.0 in delaunay.js: ISC, Copyright (c) 2026 Mapbox. Then figures.js, hall.js, turntable.js. Built by lib/build.mjs. */\n';
 const script = banner + three.outputFiles[0].text + own.map((o) => o.code).join('');
 fs.writeFileSync(path.join(lib, 'stage.min.js'), script);
 
