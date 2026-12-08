@@ -78,7 +78,10 @@
   text-underline-offset: .26em;
 }
 
+/* The open line stays left of the tall figure's arm (about 36.7cqw): where the type stops shrinking it
+   wraps narrower, at the URL's own break, instead of running into him. Wide screens keep 16.5em. */
 .site-head .give {
+  max-width: min(16.5em, 28cqw);
   margin-block-start: .556cqw;
   font-size: max(1rem, 1.25cqw);
   line-height: 1.45;
@@ -111,6 +114,7 @@
   }
 
   .site-head .give {
+    max-width: none;
     margin-block-start: 8px;
   }
 }
