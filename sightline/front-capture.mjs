@@ -222,7 +222,8 @@ async function accuracy(dir, serveLog, outMd, outMp4, sha, title = 'a cold load 
   // every chunk the browser saw arrive, in order: [seconds from navigation, body bytes]
   const fetched = net.requests.filter((r) => !/^(data|blob):/.test(r.url));
   const chunks = fetched.flatMap((r) => r.chunks.map((c) => [wall(c[0]) - nav, c[1], r.url])).sort((a, b) => a[0] - b[0]);
-  const done = states.find((s) => s.ready && s.got === s.of);
+  // the first state the line of words says it (the words are written on the next frame after the last byte)
+  const done = states.find((s) => s.ready && s.got === s.of && /^Loaded/.test(s.words)) || states.find((s) => s.ready && s.got === s.of);
   const lastByte = chunks[chunks.length - 1][0];
   const kb = (b) => (b / 1000).toFixed(1);
   const rows = [];
