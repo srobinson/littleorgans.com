@@ -489,7 +489,7 @@
     var u = face.cloth.material.uniforms;
     u.uHue.value.copy(def.color);
     u.uSize.value.set(o.w + 1.2, o.h + 1.6);
-    face.rim.color.copy(def.color).lerp(new T.Color(1, 1, 1), 0.25);
+    face.rim.color.copy(def.color).lerp(WHITE, 0.25);
     face.rim.position.y = y0 + o.h - 0.6;
   }
 
@@ -521,7 +521,8 @@
   }
 
   // ── Frame ───────────────────────────────────────────────────────────────
-  var mixed = new T.Color();
+  var mixed = new T.Color(), WHITE = new T.Color(1, 1, 1), UP = new T.Vector3(0, 1, 0);
+  var shaftFrom = new T.Vector3(), shaftTo = new T.Vector3(), shaftDir = new T.Vector3();
   // view.hue: [from, to, mix]: the room's light, between two giants' colours
   function life(view) {
     var t = view.t, a = GIANTS[view.hue[0]], b = GIANTS[view.hue[1]] || a, m = view.hue[2];
@@ -534,14 +535,15 @@
     st.key.target.position.set(0.7 * Math.sin(t * 0.23), DIM.plinthH + 6 + 0.5 * Math.sin(t * 0.31), DIM.standZ);
     st.wash.forEach(function (w) { w.color.copy(mixed); });
     // the shaft swings to the open side with the light
-    var from = new T.Vector3(5 * side, DIM.top - 2, 5), to = new T.Vector3(0.8 * side, 0, 1.5);
-    st.shaft.position.copy(from).add(to).multiplyScalar(0.5);
-    st.shaft.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), from.clone().sub(to).normalize());
-    st.shaft.scale.y = from.distanceTo(to) / 34;
+    shaftFrom.set(5 * side, DIM.top - 2, 5);
+    shaftTo.set(0.8 * side, 0, 1.5);
+    st.shaft.position.copy(shaftFrom).add(shaftTo).multiplyScalar(0.5);
+    st.shaft.quaternion.setFromUnitVectors(UP, shaftDir.copy(shaftFrom).sub(shaftTo).normalize());
+    st.shaft.scale.y = shaftFrom.distanceTo(shaftTo) / 34;
     st.shaft.material.uniforms.uHue.value.copy(mixed);
     st.shaft.material.uniforms.uTime.value = t;
     st.shaft.material.uniforms.uGain.value = LIGHT.shaft * (0.8 + 0.2 * Math.sin(t * 0.37));
-    st.dust.material.uniforms.uHue.value.copy(mixed).lerp(new T.Color(1, 1, 1), 0.45);
+    st.dust.material.uniforms.uHue.value.copy(mixed).lerp(WHITE, 0.45);
     st.dust.material.uniforms.uTime.value = t;
     // each face's rim lights its own giant while it faces the room, and goes as it turns away
     st.faces.forEach(function (face, k) {

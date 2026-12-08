@@ -78,6 +78,7 @@
 
   // ── One frame ───────────────────────────────────────────────────────────
   function step(dt) {
+    if (fallen()) return;                 // the last frame, dark, stays; nothing plays on
     clock.t += dt;
     var now = clock.t, sec = now / 1000;
     if (state.phase === 'opening' && state.fallAt < 0) return opening(sec);
@@ -106,7 +107,7 @@
         if (H.seat(back, next)) state.names[back] = next;
       }
       u = clamp((into - BEAT.hold) / BEAT.turn, 0, 1);
-      if (u >= 0.5 && state.said !== c + ':' + state.names[back]) say(c, state.names[back]);
+      if (u >= 0.5 && state.fallAt < 0 && state.said !== c + ':' + state.names[back]) say(c, state.names[back]);
     }
     var turn = inOut(u);
     var angle = (c + turn) * Math.PI;
@@ -134,7 +135,7 @@
     var fall = 0;
     if (state.fallAt >= 0) {
       var f = clamp((now - state.fallAt) / SightlineStage.exitMs, 0, 1);
-      fall = f * f * (3 - 2 * f);
+      fall = Math.pow(f, 2.2);            // it dims behind the fall, so the drop is seen before the dark
       var e = Math.pow(f, 1.6);
       lens.z += FALL.back * e;
       lens.y += FALL.up * e;
@@ -164,13 +165,14 @@
     }
   }
 
-  var raf = 0;
+  function fallen() { return state.fallAt >= 0 && !state.fallDone && clock.t - state.fallAt >= SightlineStage.exitMs; }
+
   function frame(ts) {
-    raf = window.requestAnimationFrame(frame);
+    if (fallen()) return;                 // the loop ends with the fall
+    window.requestAnimationFrame(frame);
     if (clock.manual) { clock.last = ts; return; }
     var dt = clamp(ts - clock.last, 0, 100);
     clock.last = ts;
-    if (state.fallAt >= 0 && !state.fallDone && clock.t - state.fallAt > SightlineStage.exitMs + 200) return;   // fallen: the last frame stays
     step(dt);
   }
 
@@ -193,7 +195,7 @@
       window.addEventListener('resize', measure);
       Object.keys(loaded).forEach(function (name) { if (name === 'kern') H.seat(0, 'kern'); });
       clock.last = performance.now();
-      raf = window.requestAnimationFrame(frame);
+      window.requestAnimationFrame(frame);
       if (clock.manual) step(0);
     },
 
