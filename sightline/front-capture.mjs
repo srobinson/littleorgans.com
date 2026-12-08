@@ -16,6 +16,11 @@
 //     each frame waits for its own S x dt of real time since navigation, so the page's stepped
 //     clock sees bytes arrive at the Fast 4G rate.
 //
+//   node sightline/front-capture.mjs accuracy <loader-dir> <serve.jsonl> <out.md> <out.mp4> <sha>
+//     Reads a loader run and front-serve.py's log of the same load: the loader's 100 percent total
+//     beside the server's byte sum, and its percent and time left over time beside the bytes the
+//     browser saw arrive; encodes the screencast at 30 fps with each frame held as long as it was.
+//
 // Chrome is always closed through the protocol (Browser.close), never killed.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -175,7 +180,52 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
   }
 }
 
+async function accuracy(dir, serveLog, outMd, outMp4, sha) {
+  const { execFileSync } = await import('node:child_process');
+  const net = JSON.parse(fs.readFileSync(path.join(dir, 'net.json'), 'utf8'));
+  const { frames, states } = JSON.parse(fs.readFileSync(path.join(dir, 'page.json'), 'utf8'));
+  const served = fs.readFileSync(serveLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const wall = (mono) => mono + net.clock;
+  const nav = wall(Math.min(...net.requests.map((r) => r.sent)));
+  // every chunk the browser saw arrive, in order: [seconds from navigation, body bytes]
+  const chunks = net.requests.flatMap((r) => r.chunks.map((c) => [wall(c[0]) - nav, c[1], r.url])).sort((a, b) => a[0] - b[0]);
+  const done = states.find((s) => s.ready && s.got === s.of);
+  const lastByte = chunks[chunks.length - 1][0];
+  const kb = (b) => (b / 1000).toFixed(1);
+  const rows = [];
+  for (const s of states) {
+    const t = s.wall - nav;
+    if (s.phase !== 'load' || (rows.length && t - rows[rows.length - 1].t < 0.1)) continue;
+    const seen = chunks.filter((c) => c[0] <= t).reduce((a, c) => a + c[1], 0);
+    rows.push({ t, seen, s });
+  }
+  const sum = served.reduce((a, q) => a + q.body, 0);
+  const total = done ? done.of : NaN;
+  const lines = [
+    'Written by tm/frontend (claude-opus-5-5).', '',
+    '# Loader accuracy: a cold load under Fast 4G', '',
+    `Commit \`${sha}\`. One cold load of \`http://127.0.0.1:8773/sightline/\` in a fresh headless Chrome for Testing 156 profile (no cache), throttled with \`Network.emulateNetworkConditions\` at DevTools' Fast 4G preset (165 ms, 1,012,500 B/s down, 168,750 B/s up), served by \`sightline/front-serve.py\`, which logs the body bytes it writes per request. Made with \`node sightline/front-capture.mjs loader\` then \`accuracy\`; \`loader-fast4g.mp4\` is the page's own screencast of the same load.`, '',
+    '## The total at 100 percent', '',
+    `- Loader at 100 percent: **${total.toLocaleString('en-US')} bytes** (\`${done ? done.words : 'never reached'}\`).`,
+    `- Server log, every request of the load: **${sum.toLocaleString('en-US')} bytes** of body in ${served.length} requests.`,
+    `- ${total === sum ? 'Equal, to the byte.' : `Difference: ${(sum - total).toLocaleString('en-US')} bytes.`}`, '',
+    '| Request | Server body bytes | Loader counted it as |', '|---|---:|---|',
+    ...served.map((q) => `| \`${q.path}\` | ${q.body.toLocaleString('en-US')} | ${/manifest\.json$/.test(q.path) ? 'the manifest, streamed' : /\.(bin)$|stage\.min\.js$/.test(q.path) ? 'a manifest asset, streamed' : 'shell (Resource Timing)'} |`), '',
+    '## Percent and time left against real arrival', '',
+    `Times are seconds from navigation. "Arrived" is every body byte the browser had received by then (DevTools \`Network.dataReceived\`), "loader" what the page had counted and shown. The last byte arrived at ${lastByte.toFixed(2)} s; "really left" is the time from each row to it.`, '',
+    '| t (s) | Arrived (kB) | Loader counted (kB) | Loader shows | Real percent | Really left (s) |', '|---:|---:|---:|---|---:|---:|',
+    ...rows.map(({ t, seen, s }) => `| ${t.toFixed(2)} | ${kb(seen)} | ${kb(s.got)} | ${s.words || '(no words yet)'} | ${total ? Math.floor(seen / total * 100) + '%' : ''} | ${Math.max(0, lastByte - t).toFixed(2)} |`),
+    ''
+  ];
+  fs.writeFileSync(outMd, lines.join('\n'));
+  // the screencast, each frame held until the next, as 30 fps
+  const list = frames.map((f, i) => `file '${path.join(dir, 'frames', f.name)}'\nduration ${((frames[i + 1] ? frames[i + 1].t : f.t + 1) - f.t).toFixed(4)}`).join('\n') + `\nfile '${path.join(dir, 'frames', frames[frames.length - 1].name)}'\n`;
+  fs.writeFileSync(path.join(dir, 'concat.txt'), list);
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'concat.txt'), '-vf', 'fps=30,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-movflags', '+faststart', outMp4]);
+  console.log(`total ${total} server ${sum} rows ${rows.length}`);
+}
+
 const [mode, ...args] = process.argv.slice(2);
-const run = { loader, steps }[mode];
+const run = { loader, steps, accuracy }[mode];
 if (!run) { console.error('usage: front-capture.mjs loader|steps ...'); process.exit(2); }
 await run(...args);

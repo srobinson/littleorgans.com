@@ -64,6 +64,8 @@
     mine: {},           // absolute URLs this script fetches, kept out of the shell count
     shell: 0, shellSeen: {},
     samples: [],        // [time, arrived]
+    cost: [],           // [what, at, ms]: the main thread the stage's scripts and set up took
+    gaps: [],           // [at, ms]: frames the page could not draw on time
     started: false, failed: ''
   };
 
@@ -119,13 +121,12 @@
     });
   }
 
+  // Bytes per ms over the last LOADER.window of arrival; a pause in arrival keeps the last measure.
   function speed(now) {
-    var s = meter.samples;
-    if (s.length < 2) return 0;
-    var a = s[0];
-    for (var i = s.length - 1; i >= 0; i--) { if (now - s[i][0] >= LOADER.window) { a = s[i]; break; } }
-    var b = s[s.length - 1];
-    return b[0] > a[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;   // bytes per ms
+    var s = meter.samples, b = s[s.length - 1], a = b;
+    for (var k = s.length - 2; k >= 0 && now - s[k][0] <= LOADER.window; k--) a = s[k];
+    if (b && b[0] - a[0] >= 150) meter.speed = (b[1] - a[1]) / (b[0] - a[0]);
+    return meter.speed || 0;
   }
 
   function load() {
@@ -162,20 +163,25 @@
       var f = meter.files[i];
       if (f.kind !== 'script' || f.ran) continue;
       if (!f.data) return;
-      var s = document.createElement('script');
+      var s = document.createElement('script'), t0 = performance.now();
       s.textContent = new TextDecoder().decode(f.data) + '\n//# sourceURL=' + absolute(f.url);
       document.head.appendChild(s);
+      meter.cost.push(['run ' + f.id, t0, performance.now() - t0]);
       f.ran = true;
       f.data = null;
     }
     if (!Stage) {
       if (!window.SightlineStage) return fail(new Error('the stage scripts ran without window.SightlineStage'));
       Stage = window.SightlineStage;
+      var t1 = performance.now();
       Stage.init(el.stage);
+      meter.cost.push(['init', t1, performance.now() - t1]);
     }
     meter.files.forEach(function (g) {
       if (g.kind === 'script' || !g.data || g.given) return;
+      var t2 = performance.now();
       Stage.provide(g.id, g.data);
+      meter.cost.push(['provide ' + g.id, t2, performance.now() - t2]);
       g.given = true;
       g.data = null;
     });
@@ -549,6 +555,7 @@
   function frame(ts) {
     raf = window.requestAnimationFrame(frame);
     if (clock.manual) { clock.last = ts; return; }
+    if (ts - clock.last > 120 && meter.gaps.length < 40) meter.gaps.push([Math.round(clock.last), Math.round(ts - clock.last)]);
     var dt = clamp(ts - clock.last, 0, 100);
     clock.last = ts;
     tick(dt);
@@ -576,7 +583,7 @@
       var t = totals();
       return {
         time: clock.t, phase: phase, got: t.got, of: t.of, ready: t.ready, label: t.label, words: el.status.textContent,
-        shell: meter.shell, manifest: meter.manifest && meter.manifest.got,
+        shell: meter.shell, manifest: meter.manifest && meter.manifest.got, cost: meter.cost, gaps: meter.gaps,
         files: meter.files.map(function (f) { return { id: f.id, bytes: f.bytes, got: f.got, done: f.done }; }),
         stageReady: stageReady, facing: facing, ball: { on: ball.on, open: ball.open, x: ball.x, y: ball.y },
         header: ['.logo', '.line'].map(function (s) {
