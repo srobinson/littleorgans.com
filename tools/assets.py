@@ -10,12 +10,14 @@
 #
 # <dir> holds node_modules with esbuild (the same scratch install sightline/lib/build.mjs takes).
 #
-# Versions: every URL of a file under /assets/{fonts,logo,room,sightline}/ and of /assets/*.min.css,
-# wherever the site names it (the stylesheets, the manifest, the pages, _headers), carries
-# ?v=<the first 8 hex of the file's sha256>, so _headers can let browsers and the edge keep those
-# files for a year (immutable): a changed file is a new URL. Files are stamped in dependency order
-# (stylesheets name fonts, the manifest names the stage, giants, fonts and pictures, the pages name
-# all of them), so each stamp hashes files whose own references are already current.
+# Versions: every URL of a file of a kind in VERSIONED_KINDS, wherever the site names it (the
+# stylesheets, the manifest, the pages, _headers), carries ?v=<the first 8 hex of the file's sha256>,
+# so browsers and the edge may keep those files a year (immutable): a changed file is a new URL.
+# Files are stamped in dependency order (stylesheets name fonts, the manifest names the stage, giants,
+# fonts and pictures, the pages name all of them), so each stamp hashes files whose own references
+# are already current. The same list writes _headers' immutable rules (between its "immutable"
+# markers), so nothing unversioned is kept a year. build.sh runs --check first: a stale version
+# stops the release build.
 #
 # Faces: assets/fonts/source/ holds the full Barlow files (SIL OFL 1.1, assets/fonts/OFL.txt); the
 # shipped assets/fonts/*.woff2 are those cut to Latin-1 and the typographic punctuation, every
@@ -30,7 +32,12 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STYLES = ["assets/site.css", "assets/writing.css"]              # sources; each ships as <name>.min.css
-VERSIONED = re.compile(r"(/assets/(?:(?:fonts|logo|room|sightline)/[\w.-]+\.(?:woff2|svg|json|js|bin)|[\w-]+\.min\.css))(?![\w.])(\?v=[0-9a-f]{8})?")
+# (folder under /assets/, extension): the files that are versioned and kept a year; "" is /assets/ itself
+VERSIONED_KINDS = [("fonts", "woff2"), ("logo", "svg"), ("room", "svg"), ("sightline", "js"), ("sightline", "json"),
+                   ("sightline", "bin"), ("", "min.css")]
+VERSIONED = re.compile(r"(/assets/(?:" + "|".join(f"{folder + '/' if folder else ''}[\\w.-]+\\.{re.escape(ext)}" for folder, ext in VERSIONED_KINDS)
+                       + r"))(?![\w.])(\?v=[0-9a-f]{8})?")
+IMMUTABLE = re.compile(r"(# immutable\n).*?(# /immutable\n)", re.S)   # the generated block in _headers
 FACES = ["Barlow-Medium", "Barlow-Regular", "BarlowSemiCondensed-SemiBold"]
 UNICODES = (list(range(0x20, 0x7F)) + list(range(0xA0, 0x100))
             + [0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2022,
@@ -52,12 +59,23 @@ def stamp(text):
     return VERSIONED.sub(lambda m: f"{m.group(1)}?v={version(m.group(1))}", text)
 
 
+def immutable_rules():
+    """_headers' year long rules: one per versioned kind, a placeholder for one path segment, as
+    VERSIONED matches it (a file in that folder, never below it)."""
+    rule = "\n  Cache-Control: public, max-age=31536000, immutable\n"
+    return "".join(f"/assets/{folder + '/' if folder else ''}:name.{ext}{rule}" for folder, ext in VERSIONED_KINDS)
+
+
 def stamp_all(check=False):
     stale = []
     for name in stamped_files():
         path = ROOT / name
         text = path.read_text()
         new = stamp(text)
+        if name == "_headers":
+            new, n = IMMUTABLE.subn(lambda m: m.group(1) + immutable_rules() + m.group(2), new)
+            if n != 1:
+                sys.exit("assets.py: _headers has no '# immutable' ... '# /immutable' block")
         if new != text:
             stale.append(name)
             if not check:

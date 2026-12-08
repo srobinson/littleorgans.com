@@ -1,10 +1,13 @@
 # The site's build: copies what the site serves into dist/, and nothing else.
 # vercel.json's buildCommand runs it (sh build.sh); the Pages release runs that command from a
 # git archive of the release commit (hosting/part2/rebuild-pages.sh). Every shipped file is already
-# in its final form in the repo (minified, subset, versioned: tools/assets.py), so this only copies.
+# in its final form in the repo (minified, subset, versioned: tools/assets.py), so this only copies,
+# once tools/assets.py --check has shown every version current: a file changed without the asset step
+# would otherwise ship under its old URL, which browsers keep a year.
 # sightline/, the stylesheet sources and assets/fonts/source/ are never copied: the home is
 # index.html, its runtime files are assets/sightline/.
 set -eu
+python3 -I tools/assets.py --check
 rm -rf dist
 mkdir -p dist/assets/room dist/assets/fonts
 cp -R writing index.html 404.html favicon.ico apple-touch-icon.png _headers _routes.json dist/

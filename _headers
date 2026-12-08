@@ -1,26 +1,29 @@
 # Cloudflare Pages response headers (build.sh copies this file into dist/).
-# Every file below /assets/{fonts,logo,room,sightline}/ and every /assets/*.min.css is named by the
-# site with ?v=<its content hash> (tools/assets.py), so browsers and the edge may keep it a year: a
-# changed file is a new URL. The share card, favicon and apple-touch-icon keep their fixed URLs, so
-# they keep Pages' default. Pages, writing and the home revalidate on every load, so a deploy shows
-# at once. The Link lines are the writing pages' first requests; Pages sends them as Early Hints
-# (the home needs nothing from the network for its first paint). Versions here are stamped too.
-# The agent paths are served by a separate Worker and never reach these rules.
+# The year long rules are exactly the files tools/assets.py versions (its VERSIONED_KINDS writes
+# them): each is named by the site with ?v=<its content hash>, so a changed file is a new URL.
+# Everything else under /assets/ (the share card, the font and three.js licences) and the favicon
+# and apple-touch-icon keep Pages' default, as they keep fixed URLs. Pages, writing and the home
+# revalidate on every load, so a deploy shows at once. The Link lines are the writing pages' first
+# requests; Pages sends them as Early Hints (the home needs nothing from the network for its first
+# paint). Versions here are stamped too. The agent paths are served by a separate Worker and never
+# reach these rules.
 
-/assets/:file
+# immutable
+/assets/fonts/:name.woff2
   Cache-Control: public, max-age=31536000, immutable
-
-/assets/fonts/*
+/assets/logo/:name.svg
   Cache-Control: public, max-age=31536000, immutable
-
-/assets/logo/*
+/assets/room/:name.svg
   Cache-Control: public, max-age=31536000, immutable
-
-/assets/room/*
+/assets/sightline/:name.js
   Cache-Control: public, max-age=31536000, immutable
-
-/assets/sightline/*
+/assets/sightline/:name.json
   Cache-Control: public, max-age=31536000, immutable
+/assets/sightline/:name.bin
+  Cache-Control: public, max-age=31536000, immutable
+/assets/:name.min.css
+  Cache-Control: public, max-age=31536000, immutable
+# /immutable
 
 /
   Cache-Control: public, max-age=0, must-revalidate
