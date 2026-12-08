@@ -4,7 +4,7 @@
       "id": "three",
       "label": "the hall",
       "url": "lib/stage.min.js",
-      "bytes": 416032,
+      "bytes": 414367,
       "kind": "script"
     },
     {
@@ -34,6 +34,47 @@
       "url": "figures/ply.bin",
       "bytes": 25962,
       "kind": "binary"
+    },
+    {
+      "id": "barlow-500",
+      "label": "the page",
+      "url": "../assets/fonts/Barlow-Medium.woff2",
+      "bytes": 38556,
+      "kind": "font",
+      "family": "Barlow",
+      "weight": 500
+    },
+    {
+      "id": "barlow-400",
+      "label": "the page",
+      "url": "../assets/fonts/Barlow-Regular.woff2",
+      "bytes": 38456,
+      "kind": "font",
+      "family": "Barlow",
+      "weight": 400
+    },
+    {
+      "id": "barlow-sc-600",
+      "label": "the page",
+      "url": "../assets/fonts/BarlowSemiCondensed-SemiBold.woff2",
+      "bytes": 40204,
+      "kind": "font",
+      "family": "Barlow Semi Condensed",
+      "weight": 600
+    },
+    {
+      "id": "one-job",
+      "label": "the page",
+      "url": "../assets/room/one-job.svg",
+      "bytes": 3128,
+      "kind": "image"
+    },
+    {
+      "id": "briefing",
+      "label": "the page",
+      "url": "../assets/room/briefing.svg",
+      "bytes": 1192,
+      "kind": "image"
     }
   ]
 }

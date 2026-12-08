@@ -298,7 +298,7 @@
       ].join('\n'),
       depthTest: false, depthWrite: false
     });
-    // uFall: the hall falling away, 0 to 1: it dims into the depth from the edges in
+    // uFall: the hall going back and away, 0 to 1: the paper closes in round it from the edges, until it is gone
     fs.final = new T.ShaderMaterial({
       uniforms: {
         tLit: { value: null }, tBloom: { value: null }, tBloom2: { value: null }, tFlat: { value: null },
@@ -315,10 +315,10 @@
         'void main(){',
         '  vec3 hdr = texture2D(tLit, vUv).rgb + (texture2D(tBloom, vUv).rgb + texture2D(tBloom2, vUv).rgb) * uBloom;',
         '  vec2 q = vUv - 0.5;',
-        '  float vig = 1.0 - dot(q * vec2(0.9, 1.15), q * vec2(0.9, 1.15)) * (0.7 + 2.6 * uFall);',
-        '  vec3 col = srgb(aces(hdr * uExposure * max(vig, 0.0) * (1.0 - uFall) * (1.0 - uFall)));',
+        '  float vig = 1.0 - dot(q * vec2(0.9, 1.15), q * vec2(0.9, 1.15)) * 0.7;',
+        '  vec3 col = srgb(aces(hdr * uExposure * max(vig, 0.0)));',
         '  float g = fract(sin(dot(floor(gl_FragCoord.xy) + fract(uTime * 7.31) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;',
-        '  col += g * 0.022 * (1.0 - uFall);',
+        '  col += g * 0.022;',
         '  if (uReveal < 1.0) {',
         '    float m = texture2D(tFlat, vUv).r;',
         '    vec3 paper = mix(uPaper, uInk, m);',
@@ -327,6 +327,10 @@
         '    float d = length(q * vec2(1.25, 1.0)) / 0.8;',
         '    float front = uReveal * 1.7 - 0.25 - (1.0 - d) * 0.9 - lum * 0.35;',
         '    col = mix(paper, col, smoothstep(0.0, 0.3, front));',
+        '  }',
+        '  if (uFall > 0.0) {',
+        '    float d = length(q * vec2(1.25, 1.0)) / 0.8;',
+        '    col = mix(col, uPaper, smoothstep(0.0, 1.0, uFall * 1.6 - (1.0 - d) * 0.6));',
         '  }',
         '  gl_FragColor = vec4(col, 1.0);',
         '}'
@@ -439,7 +443,6 @@
     var core = box(DIM.wall.w, DIM.wall.h, DIM.wall.core, stoneMat);
     core.position.y = DIM.plinthH + DIM.wall.h / 2;
     st.group.add(core);
-    st.blockers = [core];
 
     [0, 1].forEach(function (k) {
       var face = { k: k, group: new T.Group(), name: '', giant: null, jambs: [] };
@@ -735,25 +738,9 @@
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   }
 
-  // The giant under a point (CSS px) as last drawn, or null; the wall hides the one behind it.
-  var caster = null, ndc = null;
-  function pick(x, y) {
-    caster = caster || new T.Raycaster();
-    ndc = ndc || new T.Vector2();
-    ndc.set(x / size.w * 2 - 1, 1 - y / size.h * 2);
-    caster.setFromCamera(ndc, camera);
-    var targets = stage.blockers.concat(stage.faces.map(function (f) { return f.giant && f.giant.object; }).filter(Boolean));
-    var hit = caster.intersectObjects(targets, true)[0];
-    if (!hit) return null;
-    for (var o = hit.object; o; o = o.parent) {
-      for (var k = 0; k < 2; k++) if (stage.faces[k].giant && o === stage.faces[k].giant.object) return stage.faces[k].name;
-    }
-    return null;
-  }
-
   window.SightlineHall = {
     DIM: DIM, GIANTS: GIANTS, init: init, resize: resize, render: render, paper: paper, seat: seat,
-    project: project, rectOf: rectOf, pick: pick,
+    project: project, rectOf: rectOf,
     seated: function () { return stage.faces.map(function (f) { return f.name; }); },
     giantObject: function (k) { return stage.faces[k].giant && stage.faces[k].giant.object; }   // for checks: a giant's own pose
   };

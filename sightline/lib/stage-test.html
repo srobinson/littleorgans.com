@@ -2,7 +2,7 @@
 <!-- Written by tm/frontend (claude-opus-5-5). The stage alone, for its builder: loads lib/manifest.json the
      way the page does, starts window.SightlineStage on a full window canvas and plays it.
      ?capture: the clock waits for SightlineStage.tick(ms). ?hold: stays on the opening shot.
-     ?exit=<ms>: falls away that long after play. -->
+     ?exit=<ms>: goes back and away that long after play. The page's faces and pictures it fetches and leaves. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -39,7 +39,7 @@
       document.head.appendChild(s);
       stage = window.SightlineStage;
       stage.init(document.getElementById('stage'));
-    } else {
+    } else if (a.kind === 'binary') {
       stage.provide(a.id, buf);
     }
   }

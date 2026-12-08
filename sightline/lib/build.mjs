@@ -5,8 +5,9 @@
 //
 // <dir> holds node_modules with three@0.170.0 and esbuild (a scratch install, never in the fork).
 // Writes lib/stage.min.js: three.js r170 cut to what the stage uses (MIT, lib/three.LICENSE), then
-// figures/delaunay.js, figures/figures.js, hall.js and lib/turntable.js, minified. Then lib/manifest.json: that script
-// and each giant's figures/<name>.bin (bake.cjs), in load order, with their exact sizes on disk.
+// figures/delaunay.js, figures/figures.js, hall.js and lib/turntable.js, minified. Then lib/manifest.json: that script,
+// each giant's figures/<name>.bin (bake.cjs), then the page's faces and pictures (index.html fetches
+// nothing itself), in load order, with their exact sizes on disk. Rerun front-inline.py after it.
 //
 // The cut: only the three.js classes the stage's sources name (`T.<Name>`) are bundled; shader
 // code is kept only for the materials the stage draws with (basic, standard and physical, and the
@@ -30,6 +31,14 @@ if (version !== '0.170.0') throw new Error('build.mjs: wants three 0.170.0, foun
 
 const SOURCES = ['figures/delaunay.js', 'figures/figures.js', 'hall.js', 'lib/turntable.js'];
 const GIANTS = [['kern', 'Kern'], ['quoin', 'Quoin'], ['heft', 'Heft'], ['ply', 'Ply']];
+// the live home's faces (site.css's @font-face, which front-inline.py leaves out) and the page's pictures
+const PAGE = [
+  { id: 'barlow-500', url: '../assets/fonts/Barlow-Medium.woff2', kind: 'font', family: 'Barlow', weight: 500 },
+  { id: 'barlow-400', url: '../assets/fonts/Barlow-Regular.woff2', kind: 'font', family: 'Barlow', weight: 400 },
+  { id: 'barlow-sc-600', url: '../assets/fonts/BarlowSemiCondensed-SemiBold.woff2', kind: 'font', family: 'Barlow Semi Condensed', weight: 600 },
+  { id: 'one-job', url: '../assets/room/one-job.svg', kind: 'image' },
+  { id: 'briefing', url: '../assets/room/briefing.svg', kind: 'image' }
+];
 // the shader programs the stage compiles (ShaderChunk keys), and the chunks WebGLProgram adds itself
 const PROGRAMS = ['meshbasic', 'meshphysical', 'depth', 'distanceRGBA'];
 const DIRECT = ['tonemapping_pars_fragment', 'colorspace_pars_fragment'];
@@ -145,7 +154,8 @@ fs.writeFileSync(path.join(lib, 'stage.min.js'), script);
 // ── The manifest ────────────────────────────────────────────────────────────
 const sizeOf = (url) => fs.statSync(path.join(site, url)).size;
 const assets = [{ id: 'three', label: 'the hall', url: 'lib/stage.min.js', bytes: sizeOf('lib/stage.min.js'), kind: 'script' }]
-  .concat(GIANTS.map(([id, label]) => ({ id: id, label: label, url: 'figures/' + id + '.bin', bytes: sizeOf('figures/' + id + '.bin'), kind: 'binary' })));
+  .concat(GIANTS.map(([id, label]) => ({ id: id, label: label, url: 'figures/' + id + '.bin', bytes: sizeOf('figures/' + id + '.bin'), kind: 'binary' })))
+  .concat(PAGE.map((a) => Object.assign({ id: a.id, label: 'the page', url: a.url, bytes: sizeOf(a.url) }, a)));
 fs.writeFileSync(path.join(lib, 'manifest.json'), JSON.stringify({ assets: assets }, null, 2) + '\n');
 console.log('three classes: ' + names.length + ', shader chunks kept: ' + keep.size + ' of ' + Object.keys(chunkFile).length);
 assets.forEach((a) => console.log(a.url + ': ' + a.bytes + ' bytes'));

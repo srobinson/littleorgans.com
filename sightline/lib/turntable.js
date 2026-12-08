@@ -5,8 +5,8 @@
 // picture turns into the lit hall round him; then the turntable plays by itself: each giant holds
 // the front and does his one move, then the wall turns, his back goes and the next comes round in
 // his colour. Kern, Quoin, Heft, Ply, Kern again; a giant not yet loaded is passed over. exit()
-// lets the hall fall back and down into the dark. One clock drives it all, so tick(ms) steps a
-// capture exactly as it plays.
+// sends the hall back and away into the paper until it is gone, and resolves then, so the page
+// comes in only after. One clock drives it all, so tick(ms) steps a capture exactly as it plays.
 
 (function () {
   'use strict';
@@ -35,7 +35,7 @@
     release: 1100   // ms: back to rest as he turns away
   };
   var DRIFT = { x: 0.9, y: 0.45, idleX: 0.35, idleY: 0.14, follow: 0.05 };   // metres the lens drifts with the hand, and by itself
-  var FALL = { back: 46, up: 7, horizon: 0.16 };                               // the exit: metres the lens draws back and up
+  var FALL = { back: 46, up: 7, horizon: 0.16 };                               // the exit: metres the lens draws back and up as the paper closes in
 
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
@@ -78,7 +78,7 @@
 
   // ── One frame ───────────────────────────────────────────────────────────
   function step(dt) {
-    if (fallen()) return;                 // the last frame, dark, stays; nothing plays on
+    if (fallen()) return;                 // the last frame, paper, stays; nothing plays on
     clock.t += dt;
     var now = clock.t, sec = now / 1000;
     if (state.phase === 'opening' && state.fallAt < 0) return opening(sec);
@@ -131,12 +131,12 @@
     lens.x += opened * (pointer.x * DRIFT.x * 2 + DRIFT.idleX * Math.sin(sec * 0.21) + 0.12 * Math.sin(sec * 0.53));
     lens.y = Math.max(0.4, lens.y + opened * (-pointer.y * DRIFT.y * 2 + DRIFT.idleY * Math.sin(sec * 0.17 + 1)));
 
-    // the exit: the hall draws back and down into the dark
+    // the exit: the hall draws back and away while the paper closes in round it, edges first
     var fall = 0;
     if (state.fallAt >= 0) {
       var f = clamp((now - state.fallAt) / SightlineStage.exitMs, 0, 1);
-      fall = Math.pow(f, 2.2);            // it dims behind the fall, so the drop is seen before the dark
-      var e = Math.pow(f, 1.6);
+      fall = smooth(f);                   // the paper (hall.js uFall)
+      var e = 1 - Math.pow(1 - f, 2);     // it sets off at once and settles as it goes
       lens.z += FALL.back * e;
       lens.y += FALL.up * e;
       lens.horizon -= FALL.horizon * e;
@@ -165,7 +165,7 @@
     }
   }
 
-  function fallen() { return state.fallAt >= 0 && !state.fallDone && clock.t - state.fallAt >= SightlineStage.exitMs; }
+  function fallen() { return state.fallAt >= 0 && !state.fallDone && clock.t - state.fallAt >= SightlineStage.exitMs; }   // gone: paper
 
   function frame(ts) {
     if (fallen()) return;                 // the loop ends with the fall
@@ -185,7 +185,7 @@
   // ── The contract ────────────────────────────────────────────────────────
   var SightlineStage = window.SightlineStage = {
     colours: { kern: '#2fc0d0', quoin: '#f5a623', heft: '#f0482e', ply: '#9a6bff' },
-    exitMs: 1400,
+    exitMs: 1100,
 
     init: function (canvas) {
       if (state.up) return;
@@ -219,11 +219,6 @@
       state.phase = 'reveal';
       state.playAt = clock.t;
       say(-1, 'kern');
-    },
-
-    pick: function (x, y) {
-      if (!state.up || state.phase === 'opening' || state.fallAt >= 0) return null;
-      return H.pick(x, y);
     },
 
     exit: function () {
