@@ -24,12 +24,15 @@
 
   // ── Lenses ──────────────────────────────────────────────────────────────
   // x, y (eye), z in metres; fov vertical degrees; horizon: the eye line's place down the frame.
-  var FIRST = { x: 2.0, y: 1.6, z: 20.4, fov: 42, horizon: 0.885 };   // round 1's flat picture: Kern full height, as the home's figure stands
+  // box: the giant through the lens, his move, the reveal's swing and the lens's idle drift in it,
+  // as [left, top, right, bottom] in screen heights from the frame's centre line (x) and the eye
+  // line (y); measured in round 10 (any screen: the field of view is vertical). fit() reads it.
+  var FIRST = { x: 2.0, y: 1.6, z: 20.4, fov: 42, horizon: 0.885, box: [-0.25, -0.875, 0.225, 0.033] };   // round 1's flat picture: Kern full height, as the home's figure stands
   var LENS = {
-    kern: { x: 1.4, y: 1.5, z: 25.5, fov: 42, horizon: 0.74 },
-    quoin: { x: 0.9, y: 1.5, z: 23.5, fov: 42, horizon: 0.74 },
-    heft: { x: 0.6, y: 1.5, z: 22.5, fov: 42, horizon: 0.74 },
-    ply: { x: 1.0, y: 1.5, z: 24.5, fov: 42, horizon: 0.74 }
+    kern: { x: 1.4, y: 1.5, z: 25.5, fov: 42, horizon: 0.74, box: [-0.195, -0.738, 0.235, 0.03] },
+    quoin: { x: 0.9, y: 1.5, z: 23.5, fov: 42, horizon: 0.74, box: [-0.26, -0.53, 0.3, 0.03] },
+    heft: { x: 0.6, y: 1.5, z: 22.5, fov: 42, horizon: 0.74, box: [-0.305, -0.475, 0.31, 0.03] },
+    ply: { x: 1.0, y: 1.5, z: 24.5, fov: 42, horizon: 0.74, box: [-0.17, -0.62, 0.185, 0.025] }
   };
   var KERN_PLANE = { x0: -1.92, x1: 5.19, h: 13.99 };   // Kern's outline from his feet, metres, until his file is here
 
@@ -55,7 +58,7 @@
     flash: [0.15, 0.32, 0.85], // the room's light overshoots as it comes up, then settles
     burst: 0.5               // the dust bursts off him as the room's light reaches it, and flies on into the turntable's first beat
   };
-  var DRIFT = { x: 0.9, y: 0.45, idleX: 0.35, idleY: 0.14, follow: 0.05 };   // metres the lens drifts with the hand, and by itself
+  var DRIFT = { x: 0.9, y: 0.45, idleX: 0.35, wobble: 0.12, idleY: 0.14, follow: 0.05 };   // metres the lens drifts with the hand, and by itself (idleX and a faster wobble across)
   var FALL = { back: 46, up: 7, horizon: 0.16 };                               // the exit: metres the lens draws back and up as the paper closes in
 
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
@@ -73,7 +76,44 @@
     return top * (ramp / 2 + t - ramp);
   };
   function mix(a, b, t) {
-    return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), fov: lerp(a.fov, b.fov, t), horizon: lerp(a.horizon, b.horizon, t) };
+    return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), fov: lerp(a.fov, b.fov, t), horizon: lerp(a.horizon, b.horizon, t), shift: lerp(a.shift || 0, b.shift || 0, t) };
+  }
+
+  // ── Fitting the lenses to the page's clear area ─────────────────────────
+  // The page says what part of the window the giant must stay inside (clear(), CSS px: under a
+  // header that spans the window, above the skip link's words). A lens whose box overruns it
+  // widens (its field of view opened by 1 / s) and shifts (a shift lens, as `horizon` is: the
+  // picture panned, the perspective never changed) until the box is inside, as near the lens's own
+  // framing as fits. A lens inside it already is used untouched, so a wide screen draws as before.
+  // The turntable's lenses drift across by themselves (DRIFT.idleX and wobble, never the opening
+  // shot's), so their boxes are widened by as far as that carries the giant.
+  var area = null;                        // the clear area, or null: every lens as it is
+  var fitted = { first: FIRST, lens: LENS };
+
+  function nearestZero(lo, hi) { return lo > 0 ? lo : hi < 0 ? hi : 0; }
+
+  function fit(lens, drifts) {
+    if (!area) return lens;
+    var w = geo.W, h = geo.H, b = lens.box;
+    if (drifts) {
+      var reach = (DRIFT.idleX + DRIFT.wobble) / ((lens.z - H.DIM.standZ) * 2 * Math.tan(lens.fov * Math.PI / 360));
+      b = [b[0] - reach, b[1], b[2] + reach, b[3]];
+    }
+    var s = Math.min(1, (area.right - area.left) / ((b[2] - b[0]) * h), (area.bottom - area.top) / ((b[3] - b[1]) * h));
+    var px = nearestZero(area.left - w / 2 - s * b[0] * h, area.right - w / 2 - s * b[2] * h);
+    var py = nearestZero(area.top - lens.horizon * h - s * b[1] * h, area.bottom - lens.horizon * h - s * b[3] * h);
+    if (s === 1 && px === 0 && py === 0) return lens;
+    return {
+      x: lens.x, y: lens.y, z: lens.z, box: lens.box,
+      fov: Math.atan(Math.tan(lens.fov * Math.PI / 360) / s) * 360 / Math.PI,
+      horizon: lens.horizon + py / h, shift: px / w
+    };
+  }
+
+  function refit() {
+    fitted.first = fit(FIRST);
+    fitted.lens = {};
+    Object.keys(LENS).forEach(function (name) { fitted.lens[name] = fit(LENS[name], true); });
   }
 
   // ── State ───────────────────────────────────────────────────────────────
@@ -159,6 +199,7 @@
     geo.W = window.innerWidth;
     geo.H = window.innerHeight;
     H.resize(geo.W, geo.H, Math.min(1.5, window.devicePixelRatio || 1));
+    refit();
   }
 
   // ── One frame ───────────────────────────────────────────────────────────
@@ -222,14 +263,14 @@
     });
 
     // the lens: from the flat picture to the giant out front, and on to the next as he comes round
-    var here = LENS[leaving] || LENS.kern, there = LENS[landing] || here;
+    var here = fitted.lens[leaving] || fitted.lens.kern, there = fitted.lens[landing] || here;
     var lens = mix(here, there, turn);
     var opened = inOut(span(reveal, REVEAL.dolly, 1));
-    lens = mix(FIRST, lens, opened);
+    lens = mix(fitted.first, lens, opened);
     var ease = 1 - Math.pow(1 - DRIFT.follow, dt / 16.667);
     pointer.x = lerp(pointer.x, pointer.tx, ease);
     pointer.y = lerp(pointer.y, pointer.ty, ease);
-    lens.x += opened * (pointer.x * DRIFT.x * 2 + DRIFT.idleX * Math.sin(sec * 0.21) + 0.12 * Math.sin(sec * 0.53));
+    lens.x += opened * (pointer.x * DRIFT.x * 2 + DRIFT.idleX * Math.sin(sec * 0.21) + DRIFT.wobble * Math.sin(sec * 0.53));
     lens.y = Math.max(0.4, lens.y + opened * (-pointer.y * DRIFT.y * 2 + DRIFT.idleY * Math.sin(sec * 0.17 + 1)));
 
     // the exit: the hall draws back and away while the paper closes in round it, edges first
@@ -245,7 +286,7 @@
     }
 
     var view = {
-      x: lens.x, y: lens.y, z: lens.z, fov: lens.fov, horizon: lens.horizon,
+      x: lens.x, y: lens.y, z: lens.z, fov: lens.fov, horizon: lens.horizon, shift: lens.shift,
       t: sec, angle: angle, moves: moves, fall: fall, blur: turning ? (state.halves === 2 ? 'spin' : 'whip') : '',
       hue: [leaving, landing || leaving, smooth((u - 0.2) / 0.6)]
     };
@@ -277,7 +318,8 @@
   // round 1's first view: Kern flat on the paper, breathing; paper alone until he is here
   function opening(sec) {
     if (!state.names[0] || !H.seat(0, 'kern')) return H.paper();
-    H.render({ x: FIRST.x, y: FIRST.y, z: FIRST.z, fov: FIRST.fov, horizon: FIRST.horizon, reveal: 0, t: sec, angle: 0, moves: [0, 0], hue: ['kern', 'kern', 0] });
+    var first = fitted.first;
+    H.render({ x: first.x, y: first.y, z: first.z, fov: first.fov, horizon: first.horizon, shift: first.shift, reveal: 0, t: sec, angle: 0, moves: [0, 0], hue: ['kern', 'kern', 0] });
     if (!state.ready) {
       state.ready = true;
       emit('sightline:stage-ready', {});
@@ -334,8 +376,15 @@
       return state.phase === 'opening' ? 0 : state.phase === 'reveal' ? H.openAt(x, y) : 1;
     },
 
+    // area: { left, top, right, bottom } in CSS px of the window, the part the giant keeps inside
+    // (fit); null to draw every lens as it is
+    clear: function (a) {
+      area = a || null;
+      refit();
+    },
+
     kernRect: function () {
-      var r = H.rectOf(FIRST, KERN_PLANE);
+      var r = H.rectOf(fitted.first, KERN_PLANE);
       return { x: r.x, y: r.y, left: r.x, top: r.y, width: r.width, height: r.height, right: r.x + r.width, bottom: r.y + r.height, footX: r.foot.x, footY: r.foot.y };
     },
 

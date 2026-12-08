@@ -823,11 +823,12 @@
     camera.rotation.set(0, yaw, 0);
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[9] = 2 * view.horizon - 1;   // a shift lens: the eye line sits `horizon` down the frame
+    if (view.shift) camera.projectionMatrix.elements[8] = -2 * view.shift;   // and across: the frame's centre `shift` of its width right (turntable.js fit)
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
   }
 
-  // view: { x, y, z, fov, horizon, reveal, t, angle, hue: [from, to, mix], moves: [face 0, face 1], fall }
+  // view: { x, y, z, fov, horizon, shift, reveal, t, angle, hue: [from, to, mix], moves: [face 0, face 1], fall }
   // and for the reveal (turntable.js solidify): from, yaw, flat, rim, open, flash, burst
   var reveal = { solid: false, burst: false, life: BURST.life, origin: new T.Vector2(0.5, 0.5), open: 0, centre: new T.Vector3(), half: new T.Vector3(), box: new T.Box3() };
   function render(view) {

@@ -56,6 +56,7 @@
   // reveal out of the paper, snappier than the stage's own; meet: px (not ms) each panel reaches
   // past the middle once shut, so they overlap there (drawCurtain)
   var CURTAIN = { centre: 400, close: 250, shut: 1200, open: 250, hold: 1500, ease: 2.5, reveal: 300, meet: 2 };
+  var CLEAR = { header: 16, skip: 8, side: 12 };   // px the giant keeps from the header, the skip link's words and the window's sides (clearArea)
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
@@ -221,6 +222,7 @@
       Stage = window.SightlineStage;
       var t1 = performance.now();
       Stage.init(el.stage);
+      Stage.clear(clearArea());
       meter.cost.push(['init', t1, performance.now() - t1]);
     }
     meter.files.forEach(function (g) {
@@ -237,6 +239,20 @@
     meter.cost.push(['provide ' + g.id, t2, performance.now() - t2]);
     g.given = true;
     g.data = null;
+  }
+
+  // The part of the window the stage keeps its giant inside (Stage.clear): under the header where it
+  // spans the window (the door line stacked under the logo: portrait phones and tall screens),
+  // above the skip link's words, and in from both edges. Beside a header in the corners the
+  // giant may stand as tall as the window.
+  function clearArea() {
+    var logo = el.top.querySelector('.logo').getBoundingClientRect(), door = el.top.querySelector('.door').getBoundingClientRect();
+    var skip = el.skip.getBoundingClientRect(), words = parseFloat(getComputedStyle(el.skip).fontSize);
+    return {
+      left: CLEAR.side, right: window.innerWidth - CLEAR.side,
+      top: door.top >= logo.bottom ? door.bottom + CLEAR.header : 0,
+      bottom: skip.top + (skip.height - words) / 2 - CLEAR.skip   // its words: one line, set solid, in its middle
+    };
   }
 
   // Skipped: only the page's faces and pictures, whatever of them is not already on its way.
@@ -736,5 +752,8 @@
   }
   clock.last = performance.now();
   window.requestAnimationFrame(frame);
-  window.addEventListener('resize', function () { if (phase === 'load') { measureKern(); kern.x = kern.where * kern.step * kern.scale; drawKern(); } });
+  window.addEventListener('resize', function () {
+    if (phase === 'load') { measureKern(); kern.x = kern.where * kern.step * kern.scale; drawKern(); }
+    if (Stage) Stage.clear(clearArea());
+  });
 })();
