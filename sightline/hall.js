@@ -250,6 +250,77 @@
     return pts;
   }
 
+  // The reveal's burst of dust off Kern: specks flying out from his body and slowing, each drawn as
+  // a streak from where it was a shutter ago to where it is (its own motion blur: uShutter 0 draws
+  // dots), as bright overall however long the streak. uT: seconds since the burst.
+  var BURST = { count: 240, life: 0.75, shutter: 1 / 60, drag: 0.3, gain: 2 };
+  function burst(count) {
+    var geo = new T.BufferGeometry();
+    var seeds = new Float32Array(count * 16), corners = new Float32Array(count * 8), index = [];
+    var seed = 29;
+    var rand = function () { seed = (seed * 16807 + 1) % 2147483647; return seed / 2147483647; };
+    for (var i = 0; i < count; i++) {
+      var sd = [rand(), rand(), rand(), rand()];
+      for (var c = 0; c < 4; c++) {
+        seeds.set(sd, (i * 4 + c) * 4);
+        corners.set([c >> 1, (c & 1) * 2 - 1], (i * 4 + c) * 2);
+      }
+      index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
+    }
+    geo.setAttribute('position', new T.BufferAttribute(new Float32Array(count * 12), 3));
+    geo.setAttribute('seed', new T.BufferAttribute(seeds, 4));
+    geo.setAttribute('corner', new T.BufferAttribute(corners, 2));
+    geo.setIndex(index);
+    var mat = new T.ShaderMaterial({
+      uniforms: {
+        uHue: { value: new T.Color() }, uT: { value: 0 }, uShutter: { value: 0 }, uLife: { value: BURST.life }, uDrag: { value: BURST.drag },
+        uCentre: { value: new T.Vector3() }, uHalf: { value: new T.Vector3() }, uView: { value: new T.Vector2(1, 1) }, uPx: { value: 900 }, uGain: { value: BURST.gain },
+        uOcclude: { value: 0 }, tDepth: { value: null }, uTarget: { value: new T.Vector2(1, 1) }
+      },
+      vertexShader: [
+        'uniform float uT; uniform float uShutter; uniform float uLife; uniform float uDrag; uniform vec3 uCentre; uniform vec3 uHalf; uniform vec2 uView; uniform float uPx;',
+        'attribute vec4 seed; attribute vec2 corner; varying vec2 vAt; varying float vLen; varying float vR; varying float vGlow;',
+        // where a speck is t seconds into the burst: from a point in his body, out from his middle, slowing
+        'vec3 at(float t){',
+        '  vec3 from = uCentre + (seed.xyz - 0.5) * 2.0 * uHalf;',
+        '  vec3 away = vec3((from.xy - uCentre.xy) / uHalf.xy, (seed.w - 0.5) * 1.6 + 0.4);',
+        '  vec3 dir = normalize(away + vec3(0.0, 0.25, 0.0));',
+        '  float speed = 6.0 + 16.0 * fract(seed.w * 7.31 + seed.x);',
+        '  return from + dir * speed * uDrag * (1.0 - exp(-max(t, 0.0) / uDrag));',
+        '}',
+        'vec2 px(vec4 c){ return (c.xy / c.w * 0.5 + 0.5) * uView; }',
+        'void main(){',
+        '  mat4 pv = projectionMatrix * viewMatrix;',
+        '  vec4 c1 = pv * vec4(at(uT), 1.0), c0 = pv * vec4(at(uT - uShutter), 1.0);',
+        '  vec2 s1 = px(c1), s0 = px(c0), d = s1 - s0;',
+        '  float len = length(d); vec2 dir = len > 0.01 ? d / len : vec2(1.0, 0.0), nrm = vec2(-dir.y, dir.x);',
+        '  float r = max((0.04 + 0.07 * seed.y) * uPx / c1.w, 0.75);',
+        '  vec2 p = mix(s0, s1, corner.x) + dir * (corner.x * 2.0 - 1.0) * r + nrm * corner.y * r;',
+        '  vAt = vec2(corner.x * len + (corner.x * 2.0 - 1.0) * r, corner.y * r); vLen = len; vR = r;',
+        '  float life = uLife * (0.55 + 0.45 * fract(seed.z * 5.17));',
+        '  float glow = smoothstep(0.0, 0.03, uT) * (1.0 - smoothstep(life * 0.35, life, uT));',
+        '  vGlow = glow * (0.45 + 0.55 * fract(seed.y * 3.7)) * r / (r + len * 0.5);',
+        '  gl_Position = vec4(p / uView * 2.0 - 1.0, c1.z / c1.w, 1.0);',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uHue; uniform float uGain; uniform float uOcclude; uniform sampler2D tDepth; uniform vec2 uTarget;',
+        'varying vec2 vAt; varying float vLen; varying float vR; varying float vGlow;',
+        'void main(){',
+        '  vec2 q = vec2(max(-vAt.x, 0.0) + max(vAt.x - vLen, 0.0), vAt.y);',
+        '  float a = smoothstep(1.0, 0.0, length(q) / vR);',
+        '  if (uOcclude > 0.5 && gl_FragCoord.z > texture2D(tDepth, gl_FragCoord.xy / uTarget).r + 1e-5) discard;',
+        '  gl_FragColor = vec4(uHue * uGain * vGlow * a, 1.0);',
+        '}'
+      ].join('\n'),
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide   // a streak's winding turns with its direction
+    });
+    var mesh = new T.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    return mesh;
+  }
+
   // The floor: polished warm stone carrying the room's reflection (rt.refl). The reflection
   // fades and softens with the height of what it shows (rt.height), so it holds at the contact
   // and dies away below.
@@ -289,6 +360,19 @@
   }
 
   // ── Fullscreen passes: bloom and the composite ───────────────────────────
+  // The reveal's opening: the room develops out of the paper like an overexposed picture coming
+  // down to its own light, its brightest first (his glowing bay, nearly paper already), its darkest
+  // last, and a little sooner near his middle (uOrigin). openAt in JS is the same at the darkest,
+  // for the header's swap. His rim light: where his surface turns from the lens (tFlat green) and a
+  // line just inside his outline, uRimPx wide.
+  var OPEN = { rate: 1.9, dark: 0.6, near: 0.35, soft: 0.7, develop: 5.3, header: 0.3 };   // develop: stops over its own light a pixel starts; header: the room's brightness behind the header
+  var OPEN_GLSL = 'float opened(vec2 uv, float lum){ float d = length((uv - uOrigin) * vec2(uAspect, 1.0)); return smoothstep(0.0, ' + OPEN.soft.toFixed(3) + ', uOpen * ' + OPEN.rate.toFixed(3) + ' - (1.0 - lum) * ' + OPEN.dark.toFixed(3) + ' - d * ' + OPEN.near.toFixed(3) + '); }';
+  var RIM_GLSL = [
+    'uniform sampler2D tFlat; uniform vec2 uRimPx;',
+    'float rimOf(vec2 uv){ vec2 f = texture2D(tFlat, uv).rg; float lo = f.r;',
+    '  for (int k = 0; k < 8; k++) { float a = float(k) * 0.7853982; lo = min(lo, texture2D(tFlat, uv + vec2(cos(a), sin(a)) * uRimPx).r); }',
+    '  return max(f.r - lo, f.g); }'
+  ].join('\n');
   var QUAD_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
   // Motion blur's two passes. Velocity: each surface's screen motion (uv) since the last frame, its
@@ -383,28 +467,41 @@
     pass(fs.motion, rt.mb);
 
     // the dust over the smear, sharp, hidden where the velocity pass's surfaces stand in front of it
-    var u = stage.dust.material.uniforms;
-    u.uOcclude.value = 1;
-    u.tDepth.value = rt.vel.depthTexture;
-    u.uTarget.value.set(rt.mb.width, rt.mb.height);
+    // (the reveal's burst too: it draws its own streaks)
     renderer.setRenderTarget(rt.mb);
     renderer.autoClear = false;
-    renderer.render(stage.dust, camera);
+    [stage.dust, stage.burst].forEach(function (o) {
+      if (o === stage.burst && !reveal.burst) return;
+      var u = o.material.uniforms;
+      u.uOcclude.value = 1;
+      u.tDepth.value = rt.vel.depthTexture;
+      u.uTarget.value.set(rt.mb.width, rt.mb.height);
+      renderer.render(o, camera);
+      u.uOcclude.value = 0;
+    });
     renderer.autoClear = true;
-    u.uOcclude.value = 0;
     return rt.mb;
   }
 
+  // the reveal's flat picture smeared with the room, so his ink and rim move as he does
+  function smearFlat() {
+    fs.motion.uniforms.tSrc.value = rt.flat.texture;
+    pass(fs.motion, rt.flatMb);
+    return rt.flatMb;
+  }
+
   function makePasses() {
+    fs.rimPx = { value: new T.Vector2() };   // the rim line's width, as uv of the full size targets
     fs.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     fs.scene = new T.Scene();
     fs.quad = new T.Mesh(new T.PlaneGeometry(2, 2));
     fs.quad.frustumCulled = false;
     fs.scene.add(fs.quad);
+    // the reveal's rim light (tFlat's green, uRim its colour and strength) glows with the room
     fs.bright = new T.ShaderMaterial({
-      uniforms: { tSrc: { value: null }, uThreshold: { value: 1.5 } },
+      uniforms: { tSrc: { value: null }, uThreshold: { value: 1.5 }, tFlat: { value: null }, uRim: { value: new T.Vector3() }, uRimPx: fs.rimPx },
       vertexShader: QUAD_VS,
-      fragmentShader: 'uniform sampler2D tSrc; uniform float uThreshold; varying vec2 vUv; void main(){ vec3 c = texture2D(tSrc, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * max(l - uThreshold, 0.0) / max(l, 1e-4), 1.0); }',
+      fragmentShader: RIM_GLSL + '\nuniform sampler2D tSrc; uniform float uThreshold; uniform vec3 uRim; varying vec2 vUv; void main(){ vec3 c = texture2D(tSrc, vUv).rgb; if (uRim.g > 0.0) c += uRim * rimOf(vUv); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * max(l - uThreshold, 0.0) / max(l, 1e-4), 1.0); }',
       depthTest: false, depthWrite: false
     });
     fs.blur = new T.ShaderMaterial({
@@ -422,25 +519,44 @@
     // uFall: the hall going back and away, 0 to 1: the paper closes in round it from the edges, until it is gone
     fs.final = new T.ShaderMaterial({
       uniforms: {
-        tLit: { value: null }, tBloom: { value: null }, tBloom2: { value: null }, tFlat: { value: null },
+        tLit: { value: null }, tBloom: { value: null }, tBloom2: { value: null }, tFlat: { value: null }, uRimPx: fs.rimPx,
         uReveal: { value: 0 }, uExposure: { value: LIGHT.exposure }, uBloom: { value: LIGHT.bloom }, uTime: { value: 0 }, uFall: { value: 0 },
-        uPaper: { value: new T.Vector3(241 / 255, 241 / 255, 238 / 255) }, uInk: { value: new T.Vector3(22 / 255, 20 / 255, 15 / 255) }
+        uPaper: { value: new T.Vector3(241 / 255, 241 / 255, 238 / 255) }, uInk: { value: new T.Vector3(22 / 255, 20 / 255, 15 / 255) },
+        // the reveal (not ?reveal=old): uSolid 1; Kern's ink uFlat; his rim uRim (colour and strength);
+        // the room up out of the paper within uOpen of uOrigin (his middle on screen), uAspect wide
+        uSolid: { value: 0 }, uFlat: { value: 1 }, uRim: { value: new T.Vector3() }, uOpen: { value: 0 },
+        uOrigin: { value: new T.Vector2(0.5, 0.5) }, uAspect: { value: 1 }, uGlow: { value: new T.Vector3(1, 1, 1) }
       },
       vertexShader: QUAD_VS,
       fragmentShader: [
-        'uniform sampler2D tLit; uniform sampler2D tBloom; uniform sampler2D tBloom2; uniform sampler2D tFlat;',
+        'uniform sampler2D tLit; uniform sampler2D tBloom; uniform sampler2D tBloom2;',
+        RIM_GLSL,
         'uniform float uReveal; uniform float uExposure; uniform float uBloom; uniform float uTime; uniform float uFall; uniform vec3 uPaper; uniform vec3 uInk;',
+        'uniform float uSolid; uniform float uFlat; uniform vec3 uRim; uniform float uOpen; uniform vec2 uOrigin; uniform float uAspect; uniform vec3 uGlow;',
         'varying vec2 vUv;',
+        OPEN_GLSL,
         'vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }',
         'vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }',
         'void main(){',
         '  vec3 hdr = texture2D(tLit, vUv).rgb + (texture2D(tBloom, vUv).rgb + texture2D(tBloom2, vUv).rgb) * uBloom;',
         '  vec2 q = vUv - 0.5;',
         '  float vig = 1.0 - dot(q * vec2(0.9, 1.15), q * vec2(0.9, 1.15)) * 0.7;',
-        '  vec3 col = srgb(aces(hdr * uExposure * max(vig, 0.0)));',
+        '  vec3 lit = hdr * uExposure * max(vig, 0.0);',
+        '  vec3 col = srgb(aces(lit));',
         '  float g = fract(sin(dot(floor(gl_FragCoord.xy) + fract(uTime * 7.31) * 97.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;',
         '  col += g * 0.022;',
-        '  if (uReveal < 1.0) {',
+        '  if (uReveal < 1.0 && uSolid > 0.5) {',
+        // the room up out of the paper round him; he goes from ink to lit, his rim light over both
+        '    float o = opened(vUv, dot(col, vec3(0.299, 0.587, 0.114)));',
+        // overexposed it is paper's own white; as it comes down to its light it passes through his
+        // glow (uGlow), so the room fills with his light before its own colours come in
+        '    vec3 dev = srgb(aces(lit * exp2((1.0 - o) * ' + OPEN.develop.toFixed(2) + ')));',
+        '    float dl = dot(dev, vec3(0.299, 0.587, 0.114));',
+        '    dev = mix(mix(uPaper, uGlow, smoothstep(0.98, 0.6, dl)) * dl / 0.94, dev, smoothstep(0.4, 1.0, o));',
+        '    vec3 room = mix(uPaper, dev + g * 0.022, smoothstep(0.0, 0.25, o));',
+        '    vec3 him = mix(col, uInk, uFlat) + uRim * rimOf(vUv);',
+        '    col = mix(room, him, texture2D(tFlat, vUv).r);',
+        '  } else if (uReveal < 1.0) {',
         '    float m = texture2D(tFlat, vUv).r;',
         '    vec3 paper = mix(uPaper, uInk, m);',
         // the room closes in from the edges; the lit cloth behind him, nearly paper already, comes last
@@ -482,6 +598,7 @@
     if (BLUR) {
       rt.vel = new T.WebGLRenderTarget(1, 1, Object.assign({ depthTexture: new T.DepthTexture(1, 1) }, hf));
       rt.mb = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
+      rt.flatMb = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
     }
     fs.reflect.value = rt.refl.texture;
     fs.height.value = rt.height.texture;
@@ -598,6 +715,8 @@
     world.add(st.shaft);
     st.dust = dust(new T.Vector3(0, 10, 2.5), new T.Vector3(7, 10, 5), 520);
     world.add(st.dust);
+    st.burst = burst(BURST.count);
+    world.add(st.burst);
     return st;
   }
 
@@ -682,11 +801,13 @@
   }
 
   var drawn = null;      // the lens of the last frame drawn
+  // view.yaw: the lens swung round the axis Kern stands on, still facing the way it did
   function aim(view) {
+    var yaw = view.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), dz = view.z - DIM.standZ;
     camera.fov = view.fov;
     camera.aspect = size.w / size.h;
-    camera.position.set(view.x, view.y, view.z);
-    camera.rotation.set(0, 0, 0);
+    camera.position.set(view.x * c + dz * s, view.y, DIM.standZ - view.x * s + dz * c);
+    camera.rotation.set(0, yaw, 0);
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[9] = 2 * view.horizon - 1;   // a shift lens: the eye line sits `horizon` down the frame
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
@@ -694,12 +815,15 @@
   }
 
   // view: { x, y, z, fov, horizon, reveal, t, angle, hue: [from, to, mix], moves: [face 0, face 1], fall }
+  // and for the reveal (turntable.js solidify): yaw, flat, rim, open, flash, burst
+  var reveal = { solid: false, burst: false, origin: new T.Vector2(0.5, 0.5), open: 0, centre: new T.Vector3(), half: new T.Vector3(), box: new T.Box3() };
   function render(view) {
     stage.group.rotation.y = view.angle;
     life(view);
     stage.faces.forEach(function (face, k) { if (face.giant) face.giant.update(view.t, view.moves[k] || 0); });
     aim(view);
     drawn = view;
+    solid(view);
 
     var px = size.w * size.pr, py = size.h * size.pr;
     var dustPx = py / (2 * Math.tan(camera.fov * Math.PI / 360));
@@ -726,9 +850,10 @@
     stage.dust.material.uniforms.uPx.value = dustPx;
     renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(rt.main);
-    if (BLUR) stage.dust.visible = false;
+    if (BLUR) stage.dust.visible = stage.burst.visible = false;
     renderer.render(scene, camera);
     stage.dust.visible = true;
+    stage.burst.visible = reveal.burst;
 
     // the flat first picture: Kern alone, as a mask
     if (view.reveal < 1) {
@@ -746,9 +871,11 @@
 
     // motion blur (off with ?noblur): the lit room smeared along its motion
     var lit = BLUR ? smear(view.t) : rt.main;
+    var flat = BLUR && reveal.solid ? smearFlat() : rt.flat;
 
     // bloom: two widths
     fs.bright.uniforms.tSrc.value = lit.texture;
+    fs.bright.uniforms.tFlat.value = flat.texture;
     pass(fs.bright, rt.b1);
     blur(rt.b1, rt.b2, 1);
     blur(rt.b1, rt.b2, 2.2);
@@ -760,11 +887,67 @@
     f.tLit.value = lit.texture;
     f.tBloom.value = rt.b1.texture;
     f.tBloom2.value = rt.c1.texture;
-    f.tFlat.value = rt.flat.texture;
+    f.tFlat.value = flat.texture;
     f.uReveal.value = view.reveal;
     f.uTime.value = view.t;
     f.uFall.value = view.fall || 0;
     pass(fs.final, null);
+  }
+
+  // The reveal's parts for this frame: Kern's middle on screen (where the room opens from), his
+  // ink and rim, the light's overshoot, the burst off his body. Without them (?reveal=old, or
+  // after the reveal) every part is at rest.
+  var RIM = { glow: 3.2, bloom: 6, px: 2.5 };    // his rim light's strength in the composite and in the bloom; its line's width, CSS px
+  var rimTint = new T.Color();
+  function solid(view) {
+    var f = fs.final.uniforms, on = view.yaw != null && view.reveal < 1;
+    reveal.solid = on;
+    f.uSolid.value = on ? 1 : 0;
+    f.uExposure.value = LIGHT.exposure * (1 + 0.3 * (view.flash || 0));
+    fs.bright.uniforms.uRim.value.set(0, 0, 0);
+    reveal.burst = view.burst != null && view.burst >= 0 && view.burst < BURST.life;
+    var giant = stage.faces[0].giant;
+    if (giant && (on || reveal.burst)) {
+      reveal.box.setFromObject(giant.object);
+      reveal.box.getCenter(reveal.centre);
+      reveal.box.getSize(reveal.half).multiplyScalar(0.5);
+    }
+    if (on) {
+      var p = project(reveal.centre.x, reveal.centre.y, reveal.centre.z);
+      reveal.origin.set(p.x / size.w, 1 - p.y / size.h);
+      reveal.open = view.open;
+      f.uOrigin.value.copy(reveal.origin);
+      f.uAspect.value = size.w / size.h;
+      f.uOpen.value = view.open;
+      f.uFlat.value = view.flat;
+      rimTint.copy(GIANTS.kern.color).lerp(WHITE, 0.55);
+      f.uGlow.value.set(rimTint.r, rimTint.g, rimTint.b);
+      rimTint.copy(GIANTS.kern.color).lerp(WHITE, 0.35);
+      f.uRim.value.set(rimTint.r, rimTint.g, rimTint.b).multiplyScalar(view.rim * RIM.glow);
+      var hue = GIANTS.kern.color;
+      fs.bright.uniforms.uRim.value.set(hue.r, hue.g, hue.b).multiplyScalar(view.rim * RIM.bloom);
+    }
+    stage.burst.visible = reveal.burst;
+    if (reveal.burst) {
+      var u = stage.burst.material.uniforms;
+      u.uT.value = view.burst;
+      u.uShutter.value = BLUR ? BURST.shutter * MB.shutter : 0;
+      u.uCentre.value.copy(reveal.centre);
+      u.uHalf.value.copy(reveal.half).multiply(BURST_FROM);
+      u.uView.value.set(size.w * size.pr, size.h * size.pr);
+      u.uPx.value = size.h * size.pr / (2 * Math.tan(camera.fov * Math.PI / 360));
+      u.uHue.value.copy(GIANTS.kern.color).lerp(WHITE, 0.5);
+    }
+  }
+  var BURST_FROM = new T.Vector3(0.7, 0.8, 1);   // of his box the specks start within
+
+  // How much of the room the reveal shows at a point (CSS px) in the last frame, for the room's
+  // brightness behind the header (OPEN.header): OPEN_GLSL in JS, for the header's swap.
+  function openAt(x, y) {
+    if (!reveal.solid) return drawn && drawn.reveal >= 1 ? 1 : 0;
+    var dx = (x / size.w - reveal.origin.x) * size.w / size.h, dy = 1 - y / size.h - reveal.origin.y;
+    var d = Math.sqrt(dx * dx + dy * dy), t = Math.min(1, Math.max(0, (reveal.open * OPEN.rate - (1 - OPEN.header) * OPEN.dark - d * OPEN.near) / OPEN.soft));
+    return t * t * (3 - 2 * t);
   }
 
   // Paper only: the opening shot before Kern has arrived.
@@ -798,6 +981,7 @@
     var px = Math.round(w * pr), py = Math.round(h * pr);
     rt.main.setSize(px, py);
     rt.flat.setSize(px, py);
+    fs.rimPx.value.set(RIM.px * pr / px, RIM.px * pr / py);
     rt.refl.setSize(Math.round(px / 2), Math.round(py / 2));
     rt.height.setSize(Math.round(px / 4), Math.round(py / 4));
     rt.b1.setSize(Math.round(px / 4), Math.round(py / 4));
@@ -807,6 +991,7 @@
     if (BLUR) {
       rt.vel.setSize(Math.round(px / 2), Math.round(py / 2));
       rt.mb.setSize(px, py);
+      rt.flatMb.setSize(px, py);
     }
   }
 
@@ -825,7 +1010,11 @@
     makePasses();
     if (BLUR) motionPasses();
     makeTargets();
-    fs.mask = new T.MeshBasicMaterial({ color: 0xffffff });
+    // his flat picture (red) and, for the reveal, a rim where his surface turns from the lens (green)
+    fs.mask = new T.ShaderMaterial({
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(1.0, f * f, 0.0, 1.0); }'
+    });
     fs.heightMat = heightMaterial();
     buildRoom();
   }
@@ -834,6 +1023,7 @@
   function airborne(on) {
     stage.dust.visible = on;
     stage.shaft.visible = on;
+    stage.burst.visible = on && reveal.burst;
   }
 
   var v = new T.Vector3();
@@ -878,7 +1068,7 @@
 
   window.SightlineHall = {
     DIM: DIM, GIANTS: GIANTS, init: init, resize: resize, render: render, paper: paper, seat: seat,
-    project: project, rectOf: rectOf,
+    project: project, rectOf: rectOf, openAt: openAt,
     seated: function () { return stage.faces.map(function (f) { return f.name; }); },
     giantObject: function (k) { return stage.faces[k].giant && stage.faces[k].giant.object; }   // for checks: a giant's own pose
   };

@@ -158,6 +158,10 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
     }
     if (plan.reduceMotion) await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     const mouse = (type, x, y, extra = {}) => page.send('Input.dispatchMouseEvent', { type, x, y, ...extra });
+    // the page's console warnings and errors (a shader that does not compile says so here), in console.jsonl
+    page.on('Runtime.consoleAPICalled', (p) => {
+      if (p.type === 'warning' || p.type === 'error') fs.appendFileSync(path.join(out, 'console.jsonl'), JSON.stringify({ type: p.type, text: p.args.map((a) => a.value ?? a.description).join(' ').slice(0, 4000) }) + '\n');
+    });
     const startedAt = Date.now();
     await page.send('Page.navigate', { url });
     let frame = 0, paceFrom = 0, showAt = -1, pageAt = -1;

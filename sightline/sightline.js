@@ -7,8 +7,9 @@
 // end he stops, pauses, turns to face us, then walks back. The line fills as the hall's bytes
 // arrive, with one line of words: what is loading, how many bytes of how many, the percent and the
 // time left at the measured speed. Once everything is here, the next time he walks through the
-// centre he stops there, turns to us a moment, then turns and grows into the flat Kern of the
-// opening shot, and the stage (hall.js, window.SightlineStage) plays its turntable. The first scroll
+// centre he stops there, turns to us a moment, then strikes the flat Kern of the opening shot,
+// which grows into place as the stage (hall.js, window.SightlineStage) reveals the hall round him
+// and plays its turntable. The first scroll
 // or a click sends the hall back and away until it is gone; only then does the page come in.
 // "Skip intro" (bottom centre, from first paint) goes to the page at any moment: during the load at
 // once, the hall's fetches aborted; during the turntable by the same exit, twice as fast. A calm
@@ -48,7 +49,7 @@
     hold: 500          // at the centre he strikes the opening shot Kern's pose (facing right), holds it, then it grows into the opening
   };
   var HANDOVER = { grow: 300, fade: 0.3 };      // ms the struck pose grows to the opening shot's place and size; the fraction of it the line takes to go
-  var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
+  var ROOM_AT = 800;    // ?reveal=old: ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
@@ -449,8 +450,9 @@
   // At the centre he strikes the opening shot's pose: the stage's own canvas, its flat first frame,
   // shown in the same frame as the walking drawing goes, scaled to his walking height with the floor
   // between the 3D Kern's feet on his line. It holds, then grows to its own size and place; at full
-  // size it is the opening shot itself, and the stage plays on from there.
-  var hand = { at: -1, struck: false, from: null, to: null, s0: 1 };
+  // size it is the opening shot itself. The stage's reveal plays as it grows (with ?reveal=old, once
+  // it has grown), and the header swaps as the room reaches it.
+  var hand = { at: -1, struck: false, from: null, to: null, s0: 1, played: -1 };
 
   function strike() {
     kern.facing = 1;
@@ -479,6 +481,23 @@
   function begin(now) {
     phase = 'handover';
     hand.at = now;
+    if (Stage.reveal !== 'old') play(now);
+  }
+
+  function play(now) {
+    hand.played = now;
+    Stage.play();
+  }
+
+  // the header swaps to off white, at once, when the room is behind it: as the reveal's opening
+  // reaches the logo, the door line and the skip link (Stage.openAt), or with ?reveal=old ROOM_AT after play()
+  function onRoom(now) {
+    if (hand.played < 0 || root.classList.contains('on-room')) return;
+    var room = Stage.openAt ? [el.top.querySelector('.logo'), el.top.querySelector('.door'), el.skip].every(function (node) {
+      var r = node.getBoundingClientRect(), open = Stage.openAt(r.left + r.width / 2, r.top + r.height / 2);
+      return open === null ? now - hand.played >= ROOM_AT : open >= 0.5;
+    }) : now - hand.played >= ROOM_AT;
+    if (room) root.classList.add('on-room');
   }
 
   function handover(now) {
@@ -491,8 +510,7 @@
       el.loader.hidden = true;
       phase = 'show';
       root.classList.add('is-show');
-      hand.played = now;
-      Stage.play();
+      if (hand.played < 0) play(now);
     }
   }
 
@@ -608,7 +626,7 @@
     var now = clock.t;
     if (phase === 'load') loading(dt);
     if (phase === 'handover') handover(now);
-    if (phase === 'show' && !root.classList.contains('on-room') && now - hand.played >= ROOM_AT) root.classList.add('on-room');
+    if (phase === 'handover' || phase === 'show') onRoom(now);
     if (phase === 'exit') away(now);
     if (phase === 'skip') skipping(now);
     fadeTitles(dt);

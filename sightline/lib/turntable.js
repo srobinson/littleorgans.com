@@ -2,7 +2,10 @@
 // Written by tm/frontend (claude-opus-5-5).
 //
 // The opening shot is round 1's first view: Kern as one flat shape on the paper. On play() the
-// picture turns into the lit hall round him; then the turntable plays by itself: each giant holds
+// picture turns into the lit hall round him (the reveal: by default the flat figure turns solid as
+// the lens swings round him, his rim light cracks on, his bay and the hall come up out of the
+// paper round him and a burst of dust flies off him; ?reveal=old: the room closes in from the
+// edges, as round 4 had it); then the turntable plays by itself: each giant holds
 // the front and does his one move, then the wall turns, his back goes and the next comes round in
 // his colour. Kern, Quoin, Heft, Ply, Kern again; a giant not yet loaded is passed over. exit()
 // sends the hall back and away into the paper until it is gone, and resolves then, so the page
@@ -34,6 +37,18 @@
     move: 1500,     // ms: his move, rest to held
     release: 1100   // ms: back to rest as he turns away
   };
+  // The reveal, as fractions of its time from play() (?reveal=old: BEAT.reveal, the room from the edges)
+  var REVEAL = {
+    ms: 650,
+    swing: 18,               // degrees the lens swings round him and back, quickly out, settling home
+    dolly: 0.12,             // from here the lens draws back to the turntable's first framing
+    flat: [0.2, 0.55],       // he goes from flat ink to lit
+    rim: [0.14, 0.19, 1],    // his rim light cracks on, then dies back to the room's own by the end
+    open: [0.1, 0.95],       // the hall comes up out of the paper round him, evenly: his bay first, the walls last
+    flash: [0.15, 0.32, 0.85], // the room's light overshoots as it comes up, then settles
+    burst: 0.5               // the dust bursts off him as the room's light reaches it, and flies on into the turntable's first beat
+  };
+  var REVEAL_STYLE = /[?&]reveal=old\b/.test(window.location.search) ? 'old' : 'new';
   var DRIFT = { x: 0.9, y: 0.45, idleX: 0.35, idleY: 0.14, follow: 0.05 };   // metres the lens drifts with the hand, and by itself
   var FALL = { back: 46, up: 7, horizon: 0.16 };                               // the exit: metres the lens draws back and up as the paper closes in
 
@@ -41,6 +56,7 @@
   var lerp = function (a, b, t) { return a + (b - a) * t; };
   var smooth = function (t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   var inOut = function (t) { t = clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  var span = function (t, a, b) { return clamp((t - a) / (b - a), 0, 1); };
   function mix(a, b, t) {
     return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t), fov: lerp(a.fov, b.fov, t), horizon: lerp(a.horizon, b.horizon, t) };
   }
@@ -84,7 +100,7 @@
     if (state.phase === 'opening' && state.fallAt < 0) return opening(sec);
 
     // the turn into the hall
-    var reveal = state.playAt < 0 ? 0 : clamp((now - state.playAt) / BEAT.reveal, 0, 1);
+    var reveal = state.playAt < 0 ? 0 : clamp((now - state.playAt) / (REVEAL_STYLE === 'old' ? BEAT.reveal : REVEAL.ms), 0, 1);
     if (state.phase === 'reveal' && reveal >= 1) {
       state.phase = 'turntable';
       state.cycle = 0;
@@ -123,7 +139,7 @@
     // the lens: from the flat picture to the giant out front, and on to the next as he comes round
     var here = LENS[state.names[front]] || LENS.kern, there = LENS[state.names[back]] || here;
     var lens = mix(here, there, turn);
-    var opened = inOut(reveal);
+    var opened = REVEAL_STYLE === 'old' ? inOut(reveal) : inOut(span(reveal, REVEAL.dolly, 1));
     lens = mix(FIRST, lens, opened);
     var ease = 1 - Math.pow(1 - DRIFT.follow, dt / 16.667);
     pointer.x = lerp(pointer.x, pointer.tx, ease);
@@ -143,11 +159,26 @@
       if (f >= 1 && state.fallDone) { state.fallDone(); state.fallDone = null; }
     }
 
-    H.render({
+    var view = {
       x: lens.x, y: lens.y, z: lens.z, fov: lens.fov, horizon: lens.horizon,
       reveal: smooth(reveal * 1.15), t: sec, angle: angle, moves: moves, fall: fall,
       hue: [state.names[front], state.names[back] || state.names[front], smooth((u - 0.2) / 0.6)]
-    });
+    };
+    if (REVEAL_STYLE === 'new') solidify(view, reveal, now);
+    H.render(view);
+  }
+
+  // The reveal (not ?reveal=old): what the hall draws at r of it. Each part ends where the
+  // turntable's first frame begins, so the hand over has no jump.
+  function solidify(view, r, now) {
+    var R = REVEAL;
+    view.reveal = r;
+    view.yaw = R.swing * Math.PI / 180 * 6.75 * r * (1 - r) * (1 - r);   // peaks a third of the way, lands with no speed left
+    view.flat = 1 - smooth(span(r, R.flat[0], R.flat[1]));
+    view.rim = span(r, R.rim[0], R.rim[1]) * Math.pow(1 - span(r, R.rim[1], R.rim[2]), 1.6);
+    view.open = span(r, R.open[0], R.open[1]);
+    view.flash = smooth(span(r, R.flash[0], R.flash[1])) * (1 - smooth(span(r, R.flash[1], R.flash[2])));
+    view.burst = r >= R.burst ? (now - state.playAt - R.burst * R.ms) / 1000 : -1;
   }
 
   function say(c, name) {
@@ -186,6 +217,7 @@
   var SightlineStage = window.SightlineStage = {
     colours: { kern: '#2fc0d0', quoin: '#f5a623', heft: '#f0482e', ply: '#9a6bff' },
     exitMs: 1100,
+    reveal: REVEAL_STYLE,   // 'new': play() as the struck pose grows; 'old' (?reveal=old): once it has grown
 
     init: function (canvas) {
       if (state.up) return;
@@ -207,6 +239,13 @@
           if (clock.manual) step(0);
         }
       }).catch(function (err) { if (window.console) console.error('Sightline: could not build ' + id, err); });
+    },
+
+    // How much of the room the reveal shows at a point (CSS px) of the last frame, 0 to 1, for the
+    // header's swap; null with ?reveal=old, where the page times it (sightline.js ROOM_AT).
+    openAt: function (x, y) {
+      if (REVEAL_STYLE === 'old') return null;
+      return state.phase === 'opening' ? 0 : state.phase === 'reveal' ? H.openAt(x, y) : 1;
     },
 
     kernRect: function () {
