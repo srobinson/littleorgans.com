@@ -31,6 +31,7 @@
   var HANDOVER = { grow: 1300, fade: 0.3, swap: 0.82 };     // ms he grows; fractions of it: the line goes, he dissolves into the stage's flat Kern
   var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
   var TITLE_FADE = 450; // ms
+  var EXIT_WAIT = 0.18;  // of exitMs the hall falls back alone before the page starts up
   var BALL = { r: 36, stiff: 260, damp: 0.78, swimStiff: 70, swimDamp: 0.7, swimMax: 9, open: 7, pickEvery: 50 };
 
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
@@ -487,8 +488,9 @@
     Promise.resolve(Stage.exit()).then(function () { out.done = true; });
   }
 
+  // The page waits a beat so the hall is seen drawing back, then rises over it within the same exitMs.
   function rise(now) {
-    var t = (now - out.at) / out.ms, e = inOut(t);
+    var t = (now - out.at) / out.ms, e = inOut((t - EXIT_WAIT) / (1 - EXIT_WAIT));
     var edge = (1 - e) * window.innerHeight;
     el.page.style.transform = 'translateY(' + edge.toFixed(2) + 'px)';
     el.top.style.clipPath = 'inset(' + edge.toFixed(2) + 'px 0 0 0)';

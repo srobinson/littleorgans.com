@@ -210,7 +210,7 @@ async function accuracy(dir, serveLog, outMd, outMp4, sha) {
   const wall = (mono) => mono + net.clock;
   const nav = wall(Math.min(...net.requests.map((r) => r.sent)));
   // every chunk the browser saw arrive, in order: [seconds from navigation, body bytes]
-  const chunks = net.requests.flatMap((r) => r.chunks.map((c) => [wall(c[0]) - nav, c[1], r.url])).sort((a, b) => a[0] - b[0]);
+  const chunks = net.requests.filter((r) => !r.url.startsWith('data:')).flatMap((r) => r.chunks.map((c) => [wall(c[0]) - nav, c[1], r.url])).sort((a, b) => a[0] - b[0]);
   const done = states.find((s) => s.ready && s.got === s.of);
   const lastByte = chunks[chunks.length - 1][0];
   const kb = (b) => (b / 1000).toFixed(1);
@@ -234,7 +234,8 @@ async function accuracy(dir, serveLog, outMd, outMp4, sha) {
     '| Request | Server body bytes | Loader counted it as |', '|---|---:|---|',
     ...served.map((q) => `| \`${q.path}\` | ${q.body.toLocaleString('en-US')} | ${/manifest\.json$/.test(q.path) ? 'the manifest, streamed' : /\.(bin)$|stage\.min\.js$/.test(q.path) ? 'a manifest asset, streamed' : 'shell (Resource Timing)'} |`), '',
     '## Percent and time left against real arrival', '',
-    `Times are seconds from navigation. "Arrived" is every body byte the browser had received by then (DevTools \`Network.dataReceived\`), "loader" what the page had counted and shown. The last byte arrived at ${lastByte.toFixed(2)} s; "really left" is the time from each row to it.`, '',
+    `Times are seconds from navigation, read every 50 ms or so while the load ran. "Arrived" is every body byte the browser had received by then from the server (DevTools \`Network.dataReceived\`; the door line's inline font, a data URL, is left out as the page never fetches it), "loader counted" what the page had counted, "loader shows" its line of words. The last byte arrived at ${lastByte.toFixed(2)} s; "really left" is the time from each row to it.`, '',
+    `The words are rewritten every 150 ms so they can be read, and hold still while the stage's script runs and sets up on the main thread (${(done && done.cost || []).map((c) => `${c[0]} ${Math.round(c[2])} ms`).join(', ')}); the line under Kern follows the counted bytes every frame.`, '',
     '| t (s) | Arrived (kB) | Loader counted (kB) | Loader shows | Real percent | Really left (s) |', '|---:|---:|---:|---|---:|---:|',
     ...rows.map(({ t, seen, s }) => `| ${t.toFixed(2)} | ${kb(seen)} | ${kb(s.got)} | ${s.words || '(no words yet)'} | ${total ? Math.floor(seen / total * 100) + '%' : ''} | ${Math.max(0, lastByte - t).toFixed(2)} |`),
     ''
