@@ -4,7 +4,7 @@
 html {
   scrollbar-width: none;
   --kern-h: 29svh;   /* the loader's Kern: a third of the opening shot's (sightline.js grows him into it) */
-  --steps: 3;        /* steps from the centre to either end of the line (sightline.js reads it) */
+  --steps: 3;        /* steps from the centre to either end of the line (sightline.js reads it; .walk is wide enough for them) */
 }
 
 /* Until the page has come in, the window holds still: the stage, the loader and the header fill it. */
@@ -32,11 +32,6 @@ html.is-page .stage {
   inset: 0 0 auto;
   z-index: 3;
   pointer-events: none;
-  --room: 0; /* 1 while the lit room is behind it: white logo, paper words; sightline.js eases it back on the exit */
-}
-
-html.on-room .top {
-  --room: 1;
 }
 
 .top .room {
@@ -50,13 +45,22 @@ html.on-room .top {
   pointer-events: auto;
 }
 
-/* The logo files' two fills only: Lilo black on the paper, the white logo once the room is behind. */
+/* The logo files' two fills only: Lilo black on the paper, the white logo once the room is behind;
+   they swap at once, never through grey (sightline.js). */
 .top .logo g {
-  fill: color-mix(in srgb, #fff calc(var(--room) * 100%), #16140f);
+  fill: #16140f;
 }
 
 .top .door {
-  color: color-mix(in srgb, var(--paper) calc(var(--room) * 100%), var(--ink));
+  color: var(--ink);
+}
+
+html.on-room .top .logo g {
+  fill: #fff;
+}
+
+html.on-room .top .door {
+  color: var(--paper);
 }
 
 /* The door line in its own face, cut to its letters (index.html), then the site's. */
@@ -76,7 +80,7 @@ html.on-room .top {
 
 .walk {
   position: relative;
-  width: calc(var(--kern-h) * 1.5);
+  width: calc(var(--kern-h) * 1.6);
   height: var(--kern-h);
 }
 

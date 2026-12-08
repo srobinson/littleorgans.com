@@ -30,11 +30,13 @@
     fill: 0.16,      // s: the bar follows the bytes this softly
     fillMin: 1.4     // of the line per second at the least, so it closes promptly at the end
   };
-  // His walk. Every time is in ms; the line is WALK.steps steps either side of the centre.
+  // His walk. Every time is in ms; the line is --steps steps either side of the centre. He is drawn
+  // on twos: a new drawing every DRAWING ms, 12 a second, five frames of a 60 Hz screen.
+  var DRAWING = 1000 / 12;
   var WALK = {
     beat: 700,         // he faces us at first paint this long, then the fetches start and he sets off
-    step: 560,         // one step
-    turn: 80,          // each of a turn's three drawings (30, 60 and 90 degrees round)
+    step: 6 * DRAWING, // one step: six drawings (front-inline.py FRAMES)
+    turn: DRAWING,     // each of a turn's two drawings (45 and 90 degrees round)
     endPause: 500,     // he stands at an end, still side on, before he turns to us
     endFace: 500,      // he faces us at an end, then turns and walks back
     centrePause: 300,  // the last pass: he stands at the centre before he turns to us
@@ -43,7 +45,8 @@
   var HANDOVER = { grow: 1300, fade: 0.3, swap: 0.82 };     // ms he grows; fractions of it: the line goes, he dissolves into the stage's flat Kern
   var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
   var TITLE_FADE = 450; // ms
-  var EXIT = { page: 650, rise: 28 };   // once the hall has gone: ms the page takes to come in, px it rises as it does
+  var EXIT = { page: 650, rise: 28, header: 0.44 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
+  // header: the fraction of the stage's exitMs at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink
 
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
@@ -252,9 +255,10 @@
   }
 
   // ── Kern on the line ────────────────────────────────────────────────────
-  // His cut-out drawings (index.html, from front-inline.py): a step in eight, standing side on, and
-  // the turn to us at 30, 60 and 90 degrees. Side on he faces right; walking left he is mirrored
-  // about his hip, which the front view is symmetric about.
+  // His cut-out drawings (index.html, from front-inline.py): a step in six (contact, down, passing,
+  // up, the stance foot planted), standing side on, and the turn to us at 45 and 90 degrees. Side on
+  // he faces right; walking left he is mirrored about his hip, which the front view is symmetric
+  // about, so he only ever turns through it.
   var kern = (function () {
     var poses = Array.prototype.slice.call(el.kern.querySelectorAll('path'));
     var advance = el.kern.getAttribute('data-advance').split(',').map(Number);
@@ -294,7 +298,7 @@
     toFront: function (m, t) { show(kern.turn[Math.min(kern.turn.length - 1, Math.floor(t / WALK.turn))]); return WALK.turn * kern.turn.length; },
     toSide: function (m, t) {
       kern.facing = m.dir;
-      var back = [kern.stand].concat(kern.turn.slice(0, -1)).reverse();   // 60, 30, side on
+      var back = [kern.stand].concat(kern.turn.slice(0, -1)).reverse();   // 45, side on
       show(back[Math.min(back.length - 1, Math.floor(t / WALK.turn))]);
       return WALK.turn * back.length;
     },
@@ -422,14 +426,12 @@
     out.at = clock.t;
     out.ms = Stage.exitMs || out.ms;
     root.classList.remove('is-show');
-    root.classList.remove('on-room');
     Promise.resolve(Stage.exit()).then(function () { out.gone = clock.t; });
   }
 
   function away(now) {
-    // the header goes back to ink as the paper comes in round the receding hall (turntable.js FALL)
-    var f = (now - out.at) / out.ms;
-    el.top.style.setProperty('--room', (1 - smooth((f - 0.22) / 0.3)).toFixed(3));
+    // the header swaps back to ink, at once, as the paper closing in round the hall reaches it
+    if ((now - out.at) / out.ms >= EXIT.header) root.classList.remove('on-room');
     if (out.gone < 0) return;
     var e = easeOut((now - out.gone) / EXIT.page);
     el.page.style.opacity = e.toFixed(3);
@@ -437,7 +439,6 @@
     if (e >= 1) {
       phase = 'page';
       el.page.style.opacity = el.page.style.transform = '';
-      el.top.style.removeProperty('--room');
       el.page.inert = false;
       root.classList.add('is-page');
     }
