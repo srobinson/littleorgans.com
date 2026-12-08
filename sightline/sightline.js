@@ -47,7 +47,7 @@
     fast: 4,           // drawings a fast step moves on at each DRAWING: three drawings, 250 ms a step
     hold: 500          // at the centre he strikes the opening shot Kern's pose (facing right), holds it, then it grows into the opening
   };
-  var HANDOVER = { grow: 1300, fade: 0.3 };     // ms the struck pose grows to the opening shot's place and size; the fraction of it the line takes to go
+  var HANDOVER = { grow: 300, fade: 0.3 };      // ms the struck pose grows to the opening shot's place and size; the fraction of it the line takes to go
   var ROOM_AT = 800;    // ms after play() the lit room is behind the header (turntable.js BEAT.reveal closes in from the edges)
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
@@ -59,7 +59,6 @@
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   var lerp = function (a, b, t) { return a + (b - a) * t; };
   var smooth = function (t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  var inOut = function (t) { t = clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
   var easeOut = function (t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); };
 
   var root = document.documentElement;
@@ -469,9 +468,10 @@
     el.stage.style.opacity = '1';
   }
 
-  // the canvas at t of the growth: its point between his feet carried from his line to its own place
+  // the canvas at t of the growth: its point between his feet carried from his line to its own place,
+  // off at once from the hold and settling onto it (an ease out, no overshoot)
   function grow(t) {
-    var e = inOut(t), k = lerp(hand.s0, 1, e);
+    var e = easeOut(t), k = lerp(hand.s0, 1, e);
     var x = lerp(hand.from.x, hand.to.x, e), y = lerp(hand.from.y, hand.to.y, e);
     el.stage.style.transform = t >= 1 ? '' : 'translate(' + (x - k * hand.to.x).toFixed(2) + 'px,' + (y - k * hand.to.y).toFixed(2) + 'px) scale(' + k.toFixed(5) + ')';
   }

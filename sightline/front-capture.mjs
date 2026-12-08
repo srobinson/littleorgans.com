@@ -17,8 +17,10 @@
 //     clock step of dt, one screenshot. With "slow": S the network is Fast 4G slowed S times and
 //     each frame waits for its own S x dt of real time since navigation, so the page's stepped
 //     clock sees bytes arrive at the Fast 4G rate ("down": B/s sets a slower line). A step's "key"
-//     presses a key on whatever has focus. With "reduceMotion": true the page is opened
-//     with prefers-reduced-motion: reduce. A route may act by frame too: route(k, frame).
+//     presses a key on whatever has focus. A frames step's "recordWhen" (an expression) keeps frames
+//     from the first frame it holds; "stopK" ends the run that many frames into the show. With
+//     "reduceMotion": true the page is opened with prefers-reduced-motion: reduce. A route may act
+//     by frame too: route(k, frame).
 //
 //   node sightline/front-capture.mjs accuracy <loader-dir> <serve.jsonl> <out.md> <out.mp4> <sha> [title]
 //     Reads a loader run and front-serve.py's log of the same load: the loader's 100 percent total
@@ -179,6 +181,7 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
       // long the load took. route(k, frame) returns [x, y] or [x, y, "wheel" | "click"].
       if (step.frames) {
         const f = step.frames, route = f.mouse ? eval(f.mouse) : null, shots = (f.shots || []).slice();
+        let recording = false;   // recordWhen: frames are kept from the first frame its expression holds
         for (let i = 0; i < (f.count || 1e6); i++, frame++) {
           if (!paceFrom) paceFrom = Date.now();
           if (S > 1) { const due = paceFrom + frame * f.dt * S; if (Date.now() < due) await sleep(due - Date.now()); }
@@ -195,7 +198,9 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
             if (p[2] === 'click') { await mouse('mousePressed', p[0], p[1], { button: 'left', clickCount: 1 }); await mouse('mouseReleased', p[0], p[1], { button: 'left', clickCount: 1 }); }
           }
           await evaluate(page, `window.sightline.tick(${f.dt})`);
-          if (f.record && k >= (f.recordFrom ?? -1)) {
+          if (f.stopK != null && k >= f.stopK) break;
+          if (f.recordWhen && !recording) recording = await evaluate(page, f.recordWhen);
+          if (f.record && k >= (f.recordFrom ?? -1) && (!f.recordWhen || recording)) {
             const r = await page.send('Page.captureScreenshot', { format: 'jpeg', quality: 92 });
             fs.writeFileSync(path.join(out, `${f.record}${String(frame).padStart(5, '0')}.jpg`), Buffer.from(r.data, 'base64'));
           }

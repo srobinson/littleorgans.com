@@ -44,11 +44,11 @@
 
   var MASK_LAYER = 1;   // the first view's flat picture draws only what is on this layer (Kern on face 0)
 
-  // Motion blur, on with ?blur: per object, along each pixel's own motion. A velocity pass draws
+  // Motion blur, on unless ?noblur: per object, along each pixel's own motion. A velocity pass draws
   // every surface's screen motion since the last frame (its world matrix and the lens then and now);
   // the blur pass smears the lit room along it, the longest motion nearby leading, so a moving edge
   // trails over the still room behind it and still things stay sharp.
-  var BLUR = /[?&]blur\b/.test(window.location.search);
+  var BLUR = !/[?&]noblur\b/.test(window.location.search);
   var MB = {
     shutter: 1,      // of a 60 fps frame the shutter is open: a smear is a whole frame's motion (360 degrees), so it reads at speed
     max: 36,         // CSS px a smear is at the most
@@ -216,7 +216,7 @@
       uniforms: {
         uHue: { value: new T.Color() }, uTime: { value: 0 },
         uCentre: { value: centre.clone() }, uHalf: { value: half.clone() }, uPx: { value: 900 }, uGain: { value: LIGHT.dust },
-        // with ?blur the dust is drawn after the smear, over it, so it never smears: its own depth
+        // with the blur on the dust is drawn after the smear, over it, so it never smears: its own depth
         // test against the velocity pass's depth (tDepth, the target's size in px uTarget)
         uOcclude: { value: 0 }, tDepth: { value: null }, uTarget: { value: new T.Vector2(1, 1) }
       },
@@ -721,7 +721,7 @@
     world.scale.y = 1;
     floor.visible = true;
 
-    // the room (with ?blur its dust comes after the smear, in smear)
+    // the room (with the blur on its dust comes after the smear, in smear)
     fs.res.value.set(px, py);
     stage.dust.material.uniforms.uPx.value = dustPx;
     renderer.shadowMap.needsUpdate = true;
@@ -744,7 +744,7 @@
       airborne(true);
     }
 
-    // motion blur (?blur): the lit room smeared along its motion
+    // motion blur (off with ?noblur): the lit room smeared along its motion
     var lit = BLUR ? smear(view.t) : rt.main;
 
     // bloom: two widths
