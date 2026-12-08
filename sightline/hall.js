@@ -44,6 +44,19 @@
 
   var MASK_LAYER = 1;   // the first view's flat picture draws only what is on this layer (Kern on face 0)
 
+  // Motion blur, on with ?blur: per object, along each pixel's own motion. A velocity pass draws
+  // every surface's screen motion since the last frame (its world matrix and the lens then and now);
+  // the blur pass smears the lit room along it, the longest motion nearby leading, so a moving edge
+  // trails over the still room behind it and still things stay sharp.
+  var BLUR = /[?&]blur\b/.test(window.location.search);
+  var MB = {
+    shutter: 1,      // of a 60 fps frame the shutter is open: a smear is a whole frame's motion (360 degrees), so it reads at speed
+    max: 36,         // CSS px a smear is at the most
+    dead: 0.6,       // CSS px of motion per 60 fps frame below which nothing smears (the lens's idle drift)
+    reach: 18,       // CSS px round a pixel looked at for a longer motion to follow
+    samples: 20
+  };
+
   var renderer, scene, world, camera, floor;
   var size = { w: 1, h: 1, pr: 1 };
   var rt = {}, fs = {};
@@ -202,7 +215,10 @@
     var mat = new T.ShaderMaterial({
       uniforms: {
         uHue: { value: new T.Color() }, uTime: { value: 0 },
-        uCentre: { value: centre.clone() }, uHalf: { value: half.clone() }, uPx: { value: 900 }, uGain: { value: LIGHT.dust }
+        uCentre: { value: centre.clone() }, uHalf: { value: half.clone() }, uPx: { value: 900 }, uGain: { value: LIGHT.dust },
+        // with ?blur the dust is drawn after the smear, over it, so it never smears: its own depth
+        // test against the velocity pass's depth (tDepth, the target's size in px uTarget)
+        uOcclude: { value: 0 }, tDepth: { value: null }, uTarget: { value: new T.Vector2(1, 1) }
       },
       vertexShader: [
         'uniform float uTime; uniform vec3 uCentre; uniform vec3 uHalf; uniform float uPx;',
@@ -222,8 +238,9 @@
         '}'
       ].join('\n'),
       fragmentShader: [
-        'uniform vec3 uHue; uniform float uGain; varying float vGlow;',
+        'uniform vec3 uHue; uniform float uGain; uniform float uOcclude; uniform sampler2D tDepth; uniform vec2 uTarget; varying float vGlow;',
         'void main(){ vec2 q = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(q));',
+        '  if (uOcclude > 0.5 && gl_FragCoord.z > texture2D(tDepth, gl_FragCoord.xy / uTarget).r + 1e-5) discard;',
         '  gl_FragColor = vec4(uHue * uGain * vGlow * a, 1.0); }'
       ].join('\n'),
       transparent: true, depthWrite: false, blending: T.AdditiveBlending
@@ -273,6 +290,110 @@
 
   // ── Fullscreen passes: bloom and the composite ───────────────────────────
   var QUAD_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+  // Motion blur's two passes. Velocity: each surface's screen motion (uv) since the last frame, its
+  // world matrix then set per object (velocityBefore). Motion: the smear.
+  function motionPasses() {
+    fs.vel = new T.ShaderMaterial({
+      uniforms: { uPrevModel: { value: new T.Matrix4() }, uPrevViewProj: { value: new T.Matrix4() } },
+      vertexShader: [
+        'uniform mat4 uPrevModel; uniform mat4 uPrevViewProj; varying vec4 vNow; varying vec4 vThen;',
+        'void main(){ vNow = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); vThen = uPrevViewProj * uPrevModel * vec4(position, 1.0); gl_Position = vNow; }'
+      ].join('\n'),
+      fragmentShader: 'varying vec4 vNow; varying vec4 vThen; void main(){ gl_FragColor = vec4((vNow.xy / vNow.w - vThen.xy / vThen.w) * 0.5, 0.0, 1.0); }'
+    });
+    fs.motion = new T.ShaderMaterial({
+      uniforms: {
+        tSrc: { value: null }, tVel: { value: null }, uRes: { value: new T.Vector2(1, 1) },
+        uScale: { value: 0 }, uMax: { value: 1 }, uDead: { value: 1 }, uReach: { value: 1 }, uSeed: { value: 0 }
+      },
+      vertexShader: QUAD_VS,
+      fragmentShader: [
+        'uniform sampler2D tSrc; uniform sampler2D tVel; uniform vec2 uRes; uniform float uScale; uniform float uMax; uniform float uDead; uniform float uReach; uniform float uSeed;',
+        'varying vec2 vUv;',
+        // a pixel's motion in px of this frame's shutter, at most uMax
+        'vec2 motion(vec2 uv){ vec2 v = texture2D(tVel, uv).xy * uRes * uScale; float l = length(v); return l > uMax ? v * (uMax / l) : v; }',
+        'void main(){',
+        '  vec3 here = texture2D(tSrc, vUv).rgb;',
+        '  vec2 own = motion(vUv), lead = own;',
+        // the longest motion within reach leads, so a moving edge smears over the still room beside it
+        '  for (int k = 0; k < 8; k++) {',
+        '    float a = float(k) * 0.7853982;',
+        '    vec2 m = motion(vUv + vec2(cos(a), sin(a)) * uReach / uRes);',
+        '    if (dot(m, m) > dot(lead, lead)) lead = m;',
+        '  }',
+        '  float len = length(lead);',
+        '  if (len < uDead) { gl_FragColor = vec4(here, 1.0); return; }',
+        '  lead *= smoothstep(uDead, uDead * 2.5, len);',
+        '  float jitter = fract(sin(dot(gl_FragCoord.xy + uSeed, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;',
+        '  bool moving = dot(own, own) > uDead * uDead;',
+        '  vec3 sum = here; float weight = 1.0;',
+        '  for (int i = 0; i < ' + MB.samples + '; i++) {',
+        '    float t = (float(i) + 0.5 + jitter) / ' + MB.samples + '.0 - 0.5;',
+        '    vec2 uv = vUv + lead * t / uRes;',
+        // a still pixel gathers only what moves past it; a moving one gathers all along its path
+        '    vec2 m = motion(uv);',
+        '    float w = moving || dot(m, m) > uDead * uDead ? 1.0 : 0.0;',
+        '    sum += texture2D(tSrc, uv).rgb * w; weight += w;',
+        '  }',
+        '  gl_FragColor = vec4(sum / weight, 1.0);',
+        '}'
+      ].join('\n'),
+      depthTest: false, depthWrite: false
+    });
+  }
+
+  var thenViewProj = null, thenT = -1, nowViewProj = null;
+  function velocityBefore(r, sc, cam, geo, material) {
+    if (material !== fs.vel) return;
+    material.uniforms.uPrevModel.value.copy(this.userData.then || this.matrixWorld);
+    material.uniformsNeedUpdate = true;
+  }
+
+  // The velocity pass and the smear into rt.mb; then each surface's world matrix and the lens are
+  // kept for the next frame. A frame after a pause (or the first) has no motion.
+  function smear(t) {
+    nowViewProj = nowViewProj || new T.Matrix4();
+    nowViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    var dt = thenT < 0 ? 0 : t - thenT;
+    var fresh = !(dt > 0 && dt < 0.2);
+    airborne(false);
+    scene.traverse(function (o) { if (o.isMesh && o.onBeforeRender !== velocityBefore) o.onBeforeRender = velocityBefore; if (fresh) o.userData.then = null; });
+    fs.vel.uniforms.uPrevViewProj.value.copy(fresh || !thenViewProj ? nowViewProj : thenViewProj);
+    scene.overrideMaterial = fs.vel;
+    renderer.setRenderTarget(rt.vel);
+    renderer.setClearColor(0x000000, 1);
+    renderer.render(scene, camera);
+    renderer.setClearColor(0x1c1612, 1);
+    scene.overrideMaterial = null;
+    airborne(true);
+    scene.traverse(function (o) { if (o.isMesh) o.userData.then = (o.userData.then || new T.Matrix4()).copy(o.matrixWorld); });
+    thenViewProj = (thenViewProj || new T.Matrix4()).copy(nowViewProj);
+    thenT = t;
+
+    var m = fs.motion.uniforms;
+    m.tSrc.value = rt.main.texture;
+    m.tVel.value = rt.vel.texture;
+    m.uRes.value.set(size.w, size.h);
+    m.uScale.value = fresh ? 0 : MB.shutter * (1 / 60) / dt;   // this frame's motion as a 60 fps frame's, times the shutter
+    m.uMax.value = MB.max;
+    m.uDead.value = MB.dead;
+    m.uReach.value = MB.reach;
+    m.uSeed.value = (t * 61.7) % 97;
+    pass(fs.motion, rt.mb);
+
+    // the dust over the smear, sharp, hidden where the velocity pass's surfaces stand in front of it
+    var u = stage.dust.material.uniforms;
+    u.uOcclude.value = 1;
+    u.tDepth.value = rt.vel.depthTexture;
+    u.uTarget.value.set(rt.mb.width, rt.mb.height);
+    renderer.setRenderTarget(rt.mb);
+    renderer.autoClear = false;
+    renderer.render(stage.dust, camera);
+    renderer.autoClear = true;
+    u.uOcclude.value = 0;
+    return rt.mb;
+  }
 
   function makePasses() {
     fs.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -358,6 +479,10 @@
     rt.b2 = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
     rt.c1 = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
     rt.c2 = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
+    if (BLUR) {
+      rt.vel = new T.WebGLRenderTarget(1, 1, Object.assign({ depthTexture: new T.DepthTexture(1, 1) }, hf));
+      rt.mb = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
+    }
     fs.reflect.value = rt.refl.texture;
     fs.height.value = rt.height.texture;
   }
@@ -596,12 +721,14 @@
     world.scale.y = 1;
     floor.visible = true;
 
-    // the room
+    // the room (with ?blur its dust comes after the smear, in smear)
     fs.res.value.set(px, py);
     stage.dust.material.uniforms.uPx.value = dustPx;
     renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(rt.main);
+    if (BLUR) stage.dust.visible = false;
     renderer.render(scene, camera);
+    stage.dust.visible = true;
 
     // the flat first picture: Kern alone, as a mask
     if (view.reveal < 1) {
@@ -617,8 +744,11 @@
       airborne(true);
     }
 
+    // motion blur (?blur): the lit room smeared along its motion
+    var lit = BLUR ? smear(view.t) : rt.main;
+
     // bloom: two widths
-    fs.bright.uniforms.tSrc.value = rt.main.texture;
+    fs.bright.uniforms.tSrc.value = lit.texture;
     pass(fs.bright, rt.b1);
     blur(rt.b1, rt.b2, 1);
     blur(rt.b1, rt.b2, 2.2);
@@ -627,7 +757,7 @@
     blur(rt.c1, rt.c2, 3.5);
 
     var f = fs.final.uniforms;
-    f.tLit.value = rt.main.texture;
+    f.tLit.value = lit.texture;
     f.tBloom.value = rt.b1.texture;
     f.tBloom2.value = rt.c1.texture;
     f.tFlat.value = rt.flat.texture;
@@ -674,6 +804,10 @@
     rt.b2.setSize(Math.round(px / 4), Math.round(py / 4));
     rt.c1.setSize(Math.round(px / 8), Math.round(py / 8));
     rt.c2.setSize(Math.round(px / 8), Math.round(py / 8));
+    if (BLUR) {
+      rt.vel.setSize(Math.round(px / 2), Math.round(py / 2));
+      rt.mb.setSize(px, py);
+    }
   }
 
   function init(canvas) {
@@ -689,6 +823,7 @@
     scene.add(world);
     camera = new T.PerspectiveCamera(42, 1, 0.5, 600);
     makePasses();
+    if (BLUR) motionPasses();
     makeTargets();
     fs.mask = new T.MeshBasicMaterial({ color: 0xffffff });
     fs.heightMat = heightMaterial();
