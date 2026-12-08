@@ -213,7 +213,9 @@ async function steps(url, out, planFile, width = 1440, height = 900) {
 async function accuracy(dir, serveLog, outMd, outMp4, sha, title = 'a cold load under Fast 4G') {
   const { execFileSync } = await import('node:child_process');
   const net = JSON.parse(fs.readFileSync(path.join(dir, 'net.json'), 'utf8'));
-  const { frames, states, timing } = JSON.parse(fs.readFileSync(path.join(dir, 'page.json'), 'utf8'));
+  const page = JSON.parse(fs.readFileSync(path.join(dir, 'page.json'), 'utf8'));
+  const { states, timing } = page;
+  const frames = page.frames.filter((f) => f.t >= timing.timeOrigin / 1000);   // from navigation: the blank tab before it is left out
   const served = fs.readFileSync(serveLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const wall = (mono) => mono + net.clock;
   const nav = wall(Math.min(...net.requests.map((r) => r.sent)));
