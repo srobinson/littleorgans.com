@@ -9,12 +9,13 @@
 // time left at the measured speed. Once everything is here, the next time he walks through the
 // centre he stops there and the hand over plays: a black curtain closes over him and opens on
 // the opening shot's full size Kern, and the stage (hall.js, window.SightlineStage) reveals the hall
-// round him and plays its turntable. The first scroll
-// or a click sends the hall back and away until it is gone; only then does the page come in.
-// "Skip intro" (bottom centre, from first paint) goes to the page at any moment: during the load at
-// once, the hall's fetches aborted; during the turntable by the same exit, twice as fast. A calm
-// start (html.is-calm, decided in index.html's head: ?calm, or reduced motion while
-// REDUCED_MOTION_IS_CALM there is on) has the page from first paint and never fetches the hall. One
+// round him and plays its turntable. Once the stage is up, the first scroll (wheel or touch), Space,
+// PageDown, End, ArrowDown or a click sends the hall back and away until it is gone; only then does
+// the page come in. "Skip intro" (bottom centre, from first paint) goes to the page at any moment:
+// during the load and the hand over at once, the hall's fetches aborted, and so do the scroll and
+// those keys; during the turntable by the same exit, twice as fast. A calm
+// start (html.is-calm, decided in index.html's head by the hidden ?calm only; reduced motion plays
+// the intro like everyone) has the page from first paint and never fetches the hall. One
 // clock drives this layer, so `window.sightline.tick` can step a capture exactly as it plays.
 //
 // index.html carries this script, its styles and every face and picture first paint needs inline
@@ -61,6 +62,7 @@
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
   // skip: the fraction of the exit over which the skip link fades
+  var TOUCH_SCROLL = 10;   // px a finger moves before it is a scroll (escape)
   var SKIP = { fast: 0.5, wait: 1500 };   // the turntable's exit runs this much of its time; during the load: the most the page
   // waits for its faces before it comes in anyway
 
@@ -641,12 +643,29 @@
     if (out.gone >= 0) pageIn(now);
   }
 
+  // Every other way out (a scroll by wheel or touch, Space, PageDown, End, ArrowDown), at any
+  // moment: during the load and the hand over the skip; once the stage is up, its exit.
+  function escape() {
+    if (phase === 'show') leave();
+    else skip();
+  }
+
   el.skip.addEventListener('click', skip);
 
   window.addEventListener('wheel', function (e) {
     if (phase === 'page') return;
     e.preventDefault();
-    leave();
+    escape();
+  }, { passive: false });
+  // a touch scroll: the first move of TOUCH_SCROLL px or more, up or down, from where the finger landed
+  var touchY = null;
+  window.addEventListener('touchstart', function (e) { touchY = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+  window.addEventListener('touchmove', function (e) {
+    if (phase === 'page' || touchY === null) return;
+    e.preventDefault();
+    if (Math.abs(e.touches[0].clientY - touchY) < TOUCH_SCROLL) return;
+    touchY = null;
+    escape();
   }, { passive: false });
   el.stage.addEventListener('click', function () { leave(false); });
   window.addEventListener('keydown', function (e) {
@@ -657,10 +676,11 @@
       Stage.turn(e.key === 'ArrowRight' ? 1 : -1);
       return;
     }
-    if (phase === 'page' || e.target !== document.body) return;
+    // the page is inert until it is there, so any target here is the body, the header or Skip intro
+    if (phase === 'page' || e.altKey || e.ctrlKey || e.metaKey) return;
     if (['ArrowDown', 'PageDown', 'End', ' ', 'Spacebar'].indexOf(e.key) < 0) return;
     e.preventDefault();
-    leave();
+    escape();
   });
 
   // ── One frame ───────────────────────────────────────────────────────────
