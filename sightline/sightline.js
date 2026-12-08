@@ -491,6 +491,7 @@
       phase = 'page';
       el.page.style.transform = el.top.style.clipPath = '';
       out.twin.remove();
+      el.page.inert = false;
       root.classList.add('is-page');
     }
   }
@@ -531,6 +532,7 @@
     var gap = want - view.fill, s = dt / 1000;
     view.fill += Math.sign(gap) * Math.min(Math.abs(gap), Math.max(Math.abs(gap) * (1 - Math.exp(-s / LOADER.fill)), s * LOADER.fillMin));
     el.fill.style.transform = 'scaleX(' + view.fill.toFixed(4) + ')';
+    el.fill.parentNode.setAttribute('aria-valuenow', String(t.ready ? 100 : Math.floor(want * 100)));
     if (now - view.wordsAt >= LOADER.words || t.ready) {
       var w = words(t, real);
       if (el.status.textContent !== w) el.status.textContent = w;
