@@ -6,7 +6,7 @@
 // the front and does his one move, then the wall turns, his back goes and the next comes round in
 // his colour. Kern, Quoin, Heft, Ply, Kern again; a giant not yet loaded is passed over. exit()
 // sends the hall back and away into the paper until it is gone, and resolves then, so the page
-// comes in only after. One clock drives it all, so tick(ms) steps a capture exactly as it plays.
+// comes in only after; exit(ms) takes that long (the skip runs it faster; 0 stops the stage at once). One clock drives it all, so tick(ms) steps a capture exactly as it plays.
 
 (function () {
   'use strict';
@@ -52,7 +52,7 @@
     playAt: -1, cycle: 0, cycleAt: 0,     // the turntable: which turn, and when its hold began
     names: ['kern', ''],                  // the giant facing out from each face of the wall
     moves: [{ v: 0 }, { v: 0 }],
-    fallAt: -1, fallDone: null, ready: false, said: ''
+    fallAt: -1, fallMs: 0, fallDone: null, ready: false, said: ''
   };
   var loaded = {};
   var pointer = { tx: 0, ty: 0, x: 0, y: 0 };
@@ -134,7 +134,7 @@
     // the exit: the hall draws back and away while the paper closes in round it, edges first
     var fall = 0;
     if (state.fallAt >= 0) {
-      var f = clamp((now - state.fallAt) / SightlineStage.exitMs, 0, 1);
+      var f = state.fallMs > 0 ? clamp((now - state.fallAt) / state.fallMs, 0, 1) : 1;
       fall = smooth(f);                   // the paper (hall.js uFall)
       var e = 1 - Math.pow(1 - f, 2);     // it sets off at once and settles as it goes
       lens.z += FALL.back * e;
@@ -165,7 +165,7 @@
     }
   }
 
-  function fallen() { return state.fallAt >= 0 && !state.fallDone && clock.t - state.fallAt >= SightlineStage.exitMs; }   // gone: paper
+  function fallen() { return state.fallAt >= 0 && !state.fallDone && clock.t - state.fallAt >= state.fallMs; }   // gone: paper
 
   function frame(ts) {
     if (fallen()) return;                 // the loop ends with the fall
@@ -221,9 +221,10 @@
       say(-1, 'kern');
     },
 
-    exit: function () {
+    exit: function (ms) {
       if (state.fallAt >= 0) return state.fallPromise;
       state.fallAt = clock.t;
+      state.fallMs = ms != null ? ms : SightlineStage.exitMs;
       if (state.phase === 'opening') state.phase = 'reveal';
       state.fallPromise = new Promise(function (resolve) { state.fallDone = resolve; });
       return state.fallPromise;
