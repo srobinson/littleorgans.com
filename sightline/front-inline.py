@@ -11,14 +11,16 @@
 #                 they are ready at first paint (a data URL @font-face still loads a frame late)
 #   favicon       /favicon.ico as a data URL
 #   style         assets/site.css without its @font-face rules (the loader brings the faces), then sightline.css
-#   script        sightline.js, its MANIFEST given ?v=<the first 8 hex of the manifest's sha256>, so a
-#                 browser's cached manifest (4 h) never pairs with a newer page
-# Rerun after changing any of them, and after lib/build.mjs (the labels in the words and the
-# version come from assets/sightline/manifest.json).
+#   script        sightline.js
+# The style and the script go in minified (esbuild). Then tools/assets.py (build) minifies the site's
+# stylesheets and versions every asset URL in the site, this page's included (the manifest's, the
+# pictures'). Rerun after changing any of them,
+# and after lib/build.mjs (the labels in the words come from assets/sightline/manifest.json).
 #
-# Run from the repository root: python3 sightline/front-inline.py (needs shapely and fontTools).
+# Run from the repository root: python3 sightline/front-inline.py --deps <dir> (needs shapely and
+# fontTools; <dir> holds node_modules with esbuild, as for lib/build.mjs).
+import argparse
 import base64
-import hashlib
 import io
 import json
 import math
@@ -29,7 +31,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True   # leave no cache beside the live site's source
 sys.path.insert(0, str(ROOT / "assets" / "room" / "source"))
+sys.path.insert(0, str(ROOT / "tools"))
 import rigs  # noqa: E402
+import assets as site_assets  # noqa: E402  tools/assets.py
 
 FRAMES = 12          # drawings a step (on twos: sightline.js holds each WALK.step / FRAMES ms)
 SCALE = 10           # path units per cell
@@ -60,12 +64,11 @@ BACK = (START - 0.5) * STEP   # the planted ankle behind the hip there
 STAND_FRONT = 0.3    # standing, the front ankle ahead of the hip
 DOOR = "Your agent, my agent. Let's connect."   # index.html's h1, letter for letter
 SKIP = "Skip intro"                              # index.html's skip link, set in the same face
-DOOR_FONT = ROOT / "assets" / "fonts" / "BarlowSemiCondensed-SemiBold.woff2"
-STATUS_FONT = ROOT / "assets" / "fonts" / "Barlow-Medium.woff2"
+DOOR_FONT = ROOT / "assets" / "fonts" / "source" / "BarlowSemiCondensed-SemiBold.woff2"
+STATUS_FONT = ROOT / "assets" / "fonts" / "source" / "Barlow-Medium.woff2"
 # every word sightline.js's words() can write, besides the manifest's labels
 STATUS = "Loading Loaded the page · 0123456789 ., KB MB % about s under a second Could not load the hall. Reload to try again."
 SITE = pathlib.Path(__file__).resolve().parent
-MANIFEST = "/assets/sightline/manifest.json"   # sightline.js MANIFEST, as the page fetches it
 
 # The turn to face us. The standing rig is drawn side on (x forward, z up); each block is given a
 # width across him (y, his left positive), and seen from YAW degrees round each block's outline is
@@ -276,7 +279,7 @@ def subset_font(path, text):
     from fontTools import subset
     from fontTools.ttLib import TTFont
 
-    font = TTFont(path)
+    font = TTFont(path, recalcTimestamp=False)   # the source's timestamp kept: the same bytes every run
     opts = subset.Options()
     opts.flavor = "woff2"
     opts.layout_features = ["kern", "liga"]
@@ -307,6 +310,9 @@ def faces(*fonts):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--deps", required=True, help="dir with node_modules/esbuild")
+    args = ap.parse_args()
     walk, travel = walk_poses()
     rig = upper_body(legs=True)     # the turn takes his width from the standing rig's blocks
     shapes = [rigs.geometry(f) for f in walk + [stand_figure()]] + [turned_pose(rig, yaw) for yaw in TURN]
@@ -332,14 +338,10 @@ def main():
     svg = (f'<svg id="kern" class="kern" viewBox="0 0 {w} {h}" data-hip="{hip}" data-step="{step}" '
            f'data-advance="{",".join(f"{a:g}" for a in advance)}" data-stand="{stand}" '
            f'data-turn="{",".join(map(str, turn))}" data-first="{first}" style="--hip:{hip:g};--tall:{h}" aria-hidden="true">{paths}</svg>')
-    manifest = (ROOT / MANIFEST.lstrip("/")).read_bytes()
-    labels = " ".join(a["label"] for a in json.loads(manifest)["assets"])
+    labels = " ".join(a["label"] for a in json.loads((ROOT / "assets" / "sightline" / "manifest.json").read_text())["assets"])
     site_css = re.sub(r"@font-face\s*\{[^}]*\}\s*", "", (ROOT / "assets" / "site.css").read_text())
-    css = site_css + "\n" + (SITE / "sightline.css").read_text()
-    script, n = re.subn(rf"(var MANIFEST = '{re.escape(MANIFEST)})'",
-                        lambda m: f"{m.group(1)}?v={hashlib.sha256(manifest).hexdigest()[:8]}'", (SITE / "sightline.js").read_text())
-    if n != 1:
-        sys.exit(f"front-inline.py: sightline.js has no var MANIFEST = '{MANIFEST}'")
+    css = site_assets.minify(site_css + "\n" + (SITE / "sightline.css").read_text(), "css", args.deps)
+    script = site_assets.minify((SITE / "sightline.js").read_text(), "js", args.deps)
     if "</script" in script or "</style" in css:
         sys.exit("front-inline.py: a closing tag inside what is inlined")
     icon = '<link rel="icon" href="data:image/x-icon;base64,' + base64.b64encode((ROOT / "favicon.ico").read_bytes()).decode() + '">'
@@ -355,8 +357,10 @@ def main():
     for marker, inner in parts.items():
         text = splice(text, marker, inner)
     page.write_text(text)
+    stamped = site_assets.build(args.deps)
     print(f"kern: {len(shapes)} poses, {len(svg)} bytes, step {step}, hip {hip}, box {w} x {h}; "
-          + ", ".join(f"{m} {len(v)} bytes" for m, v in parts.items() if m != "loader-kern") + f"; index.html {len(text.encode())} bytes")
+          + ", ".join(f"{m} {len(v)} bytes" for m, v in parts.items() if m != "loader-kern")
+          + f"; index.html {len(page.read_bytes())} bytes; versions stamped in {', '.join(stamped) or 'nothing'}")
 
 
 if __name__ == "__main__":

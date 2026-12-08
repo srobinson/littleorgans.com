@@ -5,18 +5,17 @@
 //
 // <dir> holds node_modules with three@0.170.0 and esbuild (a scratch install, never in the fork).
 // Writes /assets/sightline/stage.min.js: three.js r170 cut to what the stage uses (MIT,
-// three.LICENSE beside it), then figures/delaunay.js, figures/figures.js, hall.js and lib/turntable.js,
-// minified. Then /assets/sightline/manifest.json: that script, each giant's /assets/sightline/<name>.bin
-// (bake.cjs), then the page's faces and pictures (index.html fetches nothing itself), in load order,
-// with their exact sizes on disk. Its URLs are root absolute, and the stage's and the giants' carry
-// ?v=<the first 8 hex of the file's sha256>, so a browser's cached copy (4 h) never pairs with a newer
-// page. Rerun front-inline.py after it: it versions the manifest's own URL the same way.
+// three-r170.LICENSE beside it), then figures/delaunay.js, figures/figures.js, hall.js and
+// lib/turntable.js, minified. Then /assets/sightline/manifest.json: that script, each giant's
+// /assets/sightline/<name>.bin (bake.cjs), then the page's faces and pictures (index.html fetches
+// nothing itself), in load order, with their exact sizes on disk and root absolute URLs. Rerun
+// front-inline.py after it: through tools/assets.py it gives every one of those URLs, and the
+// manifest's own, its version (?v=), which lets _headers keep them a year.
 //
 // The cut: only the three.js classes the stage's sources name (`T.<Name>`) are bundled; shader
 // code is kept only for the materials the stage draws with (basic, standard and physical, and the
 // shadow depth passes) and loses its comments and indents; WebXR and PMREM, which the stage never
 // starts, are left out.
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -153,16 +152,15 @@ const three = await esbuild.build({
   legalComments: 'none', write: false, plugins: [cut], logLevel: 'error'
 });
 const own = await Promise.all(sources.map((text) => esbuild.transform(text, { minify: true, target: 'chrome110', legalComments: 'none' })));
-const banner = '/* Sightline stage. three.js r170, cut to what the stage uses: MIT, Copyright 2010-2024 three.js authors, see ' + OUT + 'three.LICENSE. Delaunator 5.1.0 in delaunay.js: ISC, Copyright (c) 2026 Mapbox. Then figures.js, hall.js, turntable.js. Built by sightline/lib/build.mjs. */\n';
+const banner = '/* Sightline stage. three.js r170, cut to what the stage uses: MIT, Copyright 2010-2024 three.js authors, see ' + OUT + 'three-r170.LICENSE. Delaunator 5.1.0 in delaunay.js: ISC, Copyright (c) 2026 Mapbox. Then figures.js, hall.js, turntable.js. Built by sightline/lib/build.mjs. */\n';
 const script = banner + three.outputFiles[0].text + own.map((o) => o.code).join('');
 const onDisk = (url) => path.join(root, url);
 fs.writeFileSync(onDisk(OUT + 'stage.min.js'), script);
 
 // ── The manifest ────────────────────────────────────────────────────────────
 const sizeOf = (url) => fs.statSync(onDisk(url)).size;
-const versioned = (url) => url + '?v=' + crypto.createHash('sha256').update(fs.readFileSync(onDisk(url))).digest('hex').slice(0, 8);
-const assets = [{ id: 'three', label: 'the hall', url: versioned(OUT + 'stage.min.js'), bytes: sizeOf(OUT + 'stage.min.js'), kind: 'script' }]
-  .concat(GIANTS.map(([id, label]) => ({ id: id, label: label, url: versioned(OUT + id + '.bin'), bytes: sizeOf(OUT + id + '.bin'), kind: 'binary' })))
+const assets = [{ id: 'three', label: 'the hall', url: OUT + 'stage.min.js', bytes: sizeOf(OUT + 'stage.min.js'), kind: 'script' }]
+  .concat(GIANTS.map(([id, label]) => ({ id: id, label: label, url: OUT + id + '.bin', bytes: sizeOf(OUT + id + '.bin'), kind: 'binary' })))
   .concat(PAGE.map((a) => Object.assign({ id: a.id, label: 'the page', url: a.url, bytes: sizeOf(a.url) }, a)));
 fs.writeFileSync(onDisk(OUT + 'manifest.json'), JSON.stringify({ assets: assets }, null, 2) + '\n');
 console.log('three classes: ' + names.length + ', shader chunks kept: ' + keep.size + ' of ' + Object.keys(chunkFile).length);

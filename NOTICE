@@ -8,7 +8,8 @@ assets/lilotab/lilotab-menu.webp is a screen capture of Lilotab's tab menu over 
 page titles shown in it belong to their owners.
 
 The fonts under assets/fonts/ (Barlow and Barlow Semi Condensed) belong to their authors and are used under the
-SIL Open Font License 1.1, in assets/fonts/OFL.txt.
+SIL Open Font License 1.1, in assets/fonts/OFL.txt. The shipped files are subsets of those in assets/fonts/source/
+(tools/assets.py).
 
 assets/sightline/stage.min.js bundles three.js r170 (MIT, Copyright 2010-2024 three.js authors, in
-assets/sightline/three.LICENSE) and Delaunator 5.1.0 (ISC, Copyright (c) 2026 Mapbox).
+assets/sightline/three-r170.LICENSE) and Delaunator 5.1.0 (ISC, Copyright (c) 2026 Mapbox).

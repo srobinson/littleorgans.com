@@ -3,8 +3,8 @@
     {
       "id": "three",
       "label": "the hall",
-      "url": "/assets/sightline/stage.min.js?v=d75848f0",
-      "bytes": 429063,
+      "url": "/assets/sightline/stage.min.js?v=9e95cce3",
+      "bytes": 429068,
       "kind": "script"
     },
     {
@@ -38,8 +38,8 @@
     {
       "id": "barlow-500",
       "label": "the page",
-      "url": "/assets/fonts/Barlow-Medium.woff2",
-      "bytes": 38556,
+      "url": "/assets/fonts/Barlow-Medium.woff2?v=7fbd8a6d",
+      "bytes": 18680,
       "kind": "font",
       "family": "Barlow",
       "weight": 500
@@ -47,8 +47,8 @@
     {
       "id": "barlow-400",
       "label": "the page",
-      "url": "/assets/fonts/Barlow-Regular.woff2",
-      "bytes": 38456,
+      "url": "/assets/fonts/Barlow-Regular.woff2?v=927e9106",
+      "bytes": 18908,
       "kind": "font",
       "family": "Barlow",
       "weight": 400
@@ -56,8 +56,8 @@
     {
       "id": "barlow-sc-600",
       "label": "the page",
-      "url": "/assets/fonts/BarlowSemiCondensed-SemiBold.woff2",
-      "bytes": 40204,
+      "url": "/assets/fonts/BarlowSemiCondensed-SemiBold.woff2?v=11049eae",
+      "bytes": 19620,
       "kind": "font",
       "family": "Barlow Semi Condensed",
       "weight": 600
@@ -65,14 +65,14 @@
     {
       "id": "one-job",
       "label": "the page",
-      "url": "/assets/room/one-job.svg",
+      "url": "/assets/room/one-job.svg?v=4847b4a1",
       "bytes": 3128,
       "kind": "image"
     },
     {
       "id": "briefing",
       "label": "the page",
-      "url": "/assets/room/briefing.svg",
+      "url": "/assets/room/briefing.svg?v=c89e3459",
       "bytes": 1192,
       "kind": "image"
     }

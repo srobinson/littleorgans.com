@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "description": "functions/_middleware.js (the apex 301) runs on pages only; static files skip Functions, so they stay free and unlimited. build.sh copies this file into dist/.",
+  "include": ["/*"],
+  "exclude": ["/assets/*", "/favicon.ico", "/apple-touch-icon.png"]
+}
