@@ -519,6 +519,7 @@
         files: meter.files.map(function (f) { return { id: f.id, bytes: f.bytes, got: f.got, done: f.done }; }),
         stageReady: stageReady, facing: facing,
         kern: { move: kern.move && kern.move.kind, where: kern.where, facing: kern.facing, pose: kern.pose, x: kern.x },
+        exit: { at: out.at, gone: out.gone, page: +(el.page.style.opacity || (phase === 'page' ? 1 : 0)) },
         header: ['.logo', '.line'].map(function (s) {
           var r = el.top.querySelector(s).getBoundingClientRect();
           return [r.left, r.top, r.width, r.height].map(function (v) { return Math.round(v * 100) / 100; });
