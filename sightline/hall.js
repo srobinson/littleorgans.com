@@ -367,6 +367,7 @@
   // line just inside his outline, uRimPx wide.
   var OPEN = { rate: 1.9, dark: 0.6, near: 0.35, soft: 0.7, header: 0.3,   // header: the room's brightness behind the header
     develop: { paper: 5.3, ink: -6 } };   // stops over (under) its own light a pixel starts, out of paper (ink)
+  var NIGHT = new T.Vector3(0, 0, 0);     // the dark the room comes up out of: the page's curtain, pure black
   var OPEN_GLSL = 'float opened(vec2 uv, float lum){ float d = length((uv - uOrigin) * vec2(uAspect, 1.0)); return smoothstep(0.0, ' + OPEN.soft.toFixed(3) + ', uOpen * ' + OPEN.rate.toFixed(3) + ' - (1.0 - lum) * ' + OPEN.dark.toFixed(3) + ' - d * ' + OPEN.near.toFixed(3) + '); }';
   var RIM_GLSL = [
     'uniform sampler2D tFlat; uniform vec2 uRimPx;',
@@ -527,14 +528,15 @@
         // the room up out of the paper within uOpen of uOrigin (his middle on screen), uAspect wide
         uSolid: { value: 0 }, uFlat: { value: 1 }, uRim: { value: new T.Vector3() }, uOpen: { value: 0 },
         uOrigin: { value: new T.Vector2(0.5, 0.5) }, uAspect: { value: 1 }, uGlow: { value: new T.Vector3(1, 1, 1) },
-        uBase: { value: new T.Vector3() }, uDevelop: { value: 0 }   // what the room comes up out of, and how
+        uBase: { value: new T.Vector3() }, uDevelop: { value: 0 },  // what the room comes up out of, and how
+        uFigure: { value: new T.Vector3() }                          // his flat colour until he turns lit
       },
       vertexShader: QUAD_VS,
       fragmentShader: [
         'uniform sampler2D tLit; uniform sampler2D tBloom; uniform sampler2D tBloom2;',
         RIM_GLSL,
         'uniform float uReveal; uniform float uExposure; uniform float uBloom; uniform float uTime; uniform float uFall; uniform vec3 uPaper; uniform vec3 uInk;',
-        'uniform float uSolid; uniform float uFlat; uniform vec3 uRim; uniform float uOpen; uniform vec2 uOrigin; uniform float uAspect; uniform vec3 uGlow; uniform vec3 uBase; uniform float uDevelop;',
+        'uniform float uSolid; uniform float uFlat; uniform vec3 uRim; uniform float uOpen; uniform vec2 uOrigin; uniform float uAspect; uniform vec3 uGlow; uniform vec3 uBase; uniform float uDevelop; uniform vec3 uFigure;',
         'varying vec2 vUv;',
         OPEN_GLSL,
         'vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }',
@@ -556,7 +558,7 @@
         '    float dl = dot(dev, vec3(0.299, 0.587, 0.114));',
         '    dev = mix(mix(uPaper, uGlow, smoothstep(0.98, 0.6, dl)) * dl / 0.94, dev, smoothstep(0.4, 1.0, o));',
         '    vec3 room = mix(uBase, dev + g * 0.022, smoothstep(0.0, 0.25, o));',
-        '    vec3 him = mix(col, uInk, uFlat) + uRim * rimOf(vUv);',
+        '    vec3 him = mix(col, uFigure, uFlat) + uRim * rimOf(vUv);',
         '    col = mix(room, him, texture2D(tFlat, vUv).r);',
         '  } else if (uReveal < 1.0) {',
         // the opening shot: Kern flat in ink on the paper
@@ -910,7 +912,10 @@
       reveal.box.getSize(reveal.half).multiplyScalar(0.5);
     }
     if (on) {
-      f.uBase.value.copy(view.from === 'ink' ? f.uInk.value : f.uPaper.value);
+      // out of the dark: the page's curtain black (#000), his flat figure the same, so nothing
+      // shows until his bay comes up; out of the paper: his flat figure in ink on it
+      f.uBase.value.copy(view.from === 'ink' ? NIGHT : f.uPaper.value);
+      f.uFigure.value.copy(view.from === 'ink' ? NIGHT : f.uInk.value);
       f.uDevelop.value = OPEN.develop[view.from === 'ink' ? 'ink' : 'paper'];
       var p = project(reveal.centre.x, reveal.centre.y, reveal.centre.z);
       reveal.origin.set(p.x / size.w, 1 - p.y / size.h);

@@ -110,7 +110,7 @@ html.is-page .skip {
 html.is-calm .loader,
 html.is-calm .skip,
 html.is-calm .stage,
-html.is-calm .lights,
+html.is-calm .curtain,
 html.is-calm .titles {
   display: none;
 }
@@ -119,15 +119,36 @@ html.is-calm .page {
   opacity: 1;
 }
 
-/* ---------- The lights: at the hand over they go down to Lilo black over the loader, under the
-   header and the skip link (sightline.js) ---------- */
-.lights {
+/* ---------- The curtain: at the hand over two panels of pure black close over the loader from
+   left and right (sightline.js clips each to its side). Each carries a copy of the header and the
+   skip link in the room's white, so the words turn white where an edge passes them; over the real
+   ones, which clicks reach through it. ---------- */
+.curtain {
   position: fixed;
   inset: 0;
-  z-index: 2;
-  background: var(--ink);
-  opacity: 0;
+  z-index: 4;
   pointer-events: none;
+}
+
+.curtain .panel {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  clip-path: inset(0 100% 0 0);
+}
+
+/* the copy in the panel's own box, which is the window's */
+.curtain .skip {
+  position: absolute;
+}
+
+.curtain .top .logo g {
+  fill: #fff;
+}
+
+.curtain .top .door,
+.curtain .skip {
+  color: var(--paper);
 }
 
 /* ---------- The loader ---------- */

@@ -7,8 +7,8 @@
 // end he stops, pauses, turns to face us, then walks back. The line fills as the hall's bytes
 // arrive, with one line of words: what is loading, how many bytes of how many, the percent and the
 // time left at the measured speed. Once everything is here, the next time he walks through the
-// centre he stops there and the hand over plays (OUT): the lights go down and come back up on the
-// opening shot's full size Kern, and the stage (hall.js, window.SightlineStage) reveals the hall
+// centre he stops there and the hand over plays (OUT): a black curtain closes over him and opens on
+// the opening shot's full size Kern, and the stage (hall.js, window.SightlineStage) reveals the hall
 // round him and plays its turntable. The first scroll
 // or a click sends the hall back and away until it is gone; only then does the page come in.
 // "Skip intro" (bottom centre, from first paint) goes to the page at any moment: during the load at
@@ -49,17 +49,17 @@
     hold: 500          // ?reveal=grow: at the centre he strikes the opening shot Kern's pose (facing right), holds it, then it grows into the opening
   };
   var HANDOVER = { grow: 300, fade: 0.3 };      // ?reveal=grow: ms the struck pose grows to the opening shot's place and size; the fraction of it the line takes to go
-  // The hand over at the centre, one thing at a time. white (by default, ?out=white): he holds, the
-  // lights go down, a long black, then a flash back to the paper with the opening shot's Kern full
-  // size, held, then the reveal out of the paper. bay (?out=bay): he holds, the lights go down, a
-  // long black, then the reveal straight out of the dark, his bay first.
+  // The hand over at the centre, one thing at a time. white (by default, ?out=white): he holds, a
+  // black curtain closes over him from both sides, stays closed, then opens on the paper with the
+  // opening shot's Kern full size, held, then the reveal out of the paper. bay (?out=bay): he holds,
+  // the curtain closes and stays closed, then the reveal comes straight out of its black, his bay first.
   // grow (?reveal=grow, round 5): he strikes the opening shot's pose at his size, holds it, and it
   // grows into place as the reveal plays.
   var OUT = /[?&]reveal=grow\b/.test(search) ? 'grow' : /[?&]out=bay\b/.test(search) ? 'bay' : 'white';
-  // ms: he holds at the centre, the lights go down, the black, the opening shot held on the paper
-  // (white); swap: how far down the header turns off white, where the paper (241) under Lilo black
-  // (22) is past mid grey (128)
-  var LIGHTS = { centre: 400, down: 300, dark: 1000, hold: 1000, swap: (241 - 128) / (241 - 22) };
+  // ms: he holds at the centre; the curtain closes (faster and faster, to a hard meet in the
+  // middle: progress to the power ease), stays shut while the stage starts up under it, opens (white:
+  // fast off the meet, settling at the sides) and the opening shot is held on the paper
+  var CURTAIN = { centre: 400, close: 250, shut: 1200, open: 250, hold: 1500, ease: 2.5 };
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
@@ -77,7 +77,7 @@
     stage: document.getElementById('stage'), loader: document.getElementById('loader'), kern: document.getElementById('kern'),
     fill: document.getElementById('fill'), status: document.getElementById('status'), titles: document.getElementById('titles'),
     top: document.getElementById('top'), page: document.getElementById('page'), skip: document.getElementById('skip'),
-    lights: document.getElementById('lights')
+    curtain: document.getElementById('curtain')
   };
 
   // ── The clock ───────────────────────────────────────────────────────────
@@ -400,7 +400,7 @@
   // Hurrying, at a whole step: on to the centre, or there, the hand over. With ?reveal=grow he first
   // turns (`turn`) to strike the opening shot's pose, facing right, and holds it.
   function arrive(turn) {
-    return OUT === 'grow' ? turn.concat([{ kind: 'strike', ms: WALK.hold }, { kind: 'reveal' }]) : [{ kind: 'stand', ms: LIGHTS.centre }, { kind: 'reveal' }];
+    return OUT === 'grow' ? turn.concat([{ kind: 'strike', ms: WALK.hold }, { kind: 'reveal' }]) : [{ kind: 'stand', ms: CURTAIN.centre }, { kind: 'reveal' }];
   }
   function home() {
     if (kern.where === 0) return arrive(kern.facing === 1 ? [] : [{ kind: 'reverse', dir: 1 }]);
@@ -461,16 +461,19 @@
   }
 
   // ── The hand over ───────────────────────────────────────────────────────
-  // white and bay: he holds at the centre, then the lights go down to Lilo black over him, his line
-  // and the words (the header and the skip link swap to off white at once as the page passes mid
-  // grey), and the black holds while the stage starts up under it. Then in one frame: a flash back
-  // to the paper with the opening shot's Kern full size (the header back to ink at once), held, then
-  // the reveal out of the paper (white); or the reveal straight out of the dark, his bay first (bay).
+  // white and bay: he holds at the centre, then a curtain of pure black closes over him, his line
+  // and the words from left and right and meets in the middle. Each panel carries its own copy of
+  // the header and the skip link in white, clipped to the panel, so each letter turns white exactly
+  // where the curtain's edge passes it. It stays shut while the stage starts up under it. Then it
+  // opens on the paper with the opening shot's Kern full size (the letters back to ink as the edges
+  // pass), held, then the reveal out of the paper (white); or it goes in one frame on the stage's own
+  // black and the reveal comes straight out of it, his bay first, the header staying white (bay).
   // grow: at the centre he strikes the opening shot's pose: the stage's own canvas, its flat first
   // frame, shown in the same frame as the walking drawing goes, scaled to his walking height with
   // the floor between the 3D Kern's feet on his line. It holds, then grows to its own size and
   // place as the reveal plays. In all three the header swaps to off white once the room is behind it.
-  var hand = { at: -1, struck: false, from: null, to: null, s0: 1, played: -1, night: false, dark: false, up: false, lit: false };
+  var hand = { at: -1, struck: false, from: null, to: null, s0: 1, played: -1, shut: false, lit: false };
+  var panels = Array.prototype.slice.call(el.curtain.children);
 
   function strike() {
     kern.facing = 1;
@@ -499,7 +502,33 @@
   function begin(now) {
     phase = 'handover';
     hand.at = now;
-    if (OUT === 'grow') play(now);
+    if (OUT === 'grow') return play(now);
+    // each panel: the header and the skip link as they stand, white (sightline.css .curtain)
+    panels.forEach(function (panel) {
+      [el.top, el.skip].forEach(function (node) {
+        var copy = node.cloneNode(true);
+        copy.removeAttribute('id');
+        copy.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
+        panel.appendChild(copy);
+      });
+    });
+    drawCurtain(0);
+    el.curtain.hidden = false;
+  }
+
+  // how far shut, 0 open to 1 met in the middle, t ms into the hand over
+  function curtainAt(t) {
+    var c = CURTAIN, opens = c.close + c.shut;
+    if (t < c.close) return Math.pow(t / c.close, c.ease);
+    if (t < opens || OUT === 'bay') return 1;
+    return Math.pow(1 - clamp((t - opens) / c.open, 0, 1), c.ease);
+  }
+
+  // each panel clipped to its side, in whole pixels, so they meet with no seam
+  function drawCurtain(k) {
+    var w = window.innerWidth, edge = Math.round(w / 2 * k), rest = (w - edge) + 'px';
+    panels[0].style.clipPath = 'inset(0 ' + rest + ' 0 0)';
+    panels[1].style.clipPath = 'inset(0 0 0 ' + rest + ')';
   }
 
   function play(now, opts) {
@@ -537,29 +566,29 @@
       }
       return;
     }
-    var dim = hand.up ? 0 : smooth(t / LIGHTS.down);
-    el.lights.style.opacity = dim.toFixed(3);
-    if (!hand.night && dim > LIGHTS.swap) {
-      // the first frame the page is darker than mid grey: the header to off white, at once
-      hand.night = true;
-      root.classList.add('on-room');
-    }
-    if (!hand.dark && t >= LIGHTS.down) {
-      // black: the loader goes under it, the stage's canvas takes its place and starts up, drawing
-      // its first frame under the black until the reveal moves
-      hand.dark = true;
+    var c = CURTAIN, opens = c.close + c.shut;
+    if (!hand.shut && t >= c.close) {
+      // shut: the loader goes under it, the stage's canvas takes its place and starts up, drawing
+      // its first frame until the reveal moves, which starts where the plan has it whatever this frame
+      hand.shut = true;
       el.loader.hidden = true;
       el.stage.style.opacity = '1';
-      play(now, OUT === 'bay' ? { from: 'ink', lead: LIGHTS.dark } : { from: 'paper', lead: LIGHTS.dark + LIGHTS.hold });
+      play(now, OUT === 'bay' ? { from: 'ink', lead: opens - t } : { from: 'paper', lead: opens + c.open + c.hold - t });
     }
-    if (!hand.up && t >= LIGHTS.down + LIGHTS.dark) {
-      // the black ends in one frame: bay, the reveal comes up out of it; white, a flash back to the
-      // paper, the opening shot's Kern full size on it and the header back to ink, held
-      hand.up = true;
-      el.lights.style.opacity = '0';
-      if (OUT === 'white') root.classList.remove('on-room');
-      toShow();
+    if (OUT === 'bay' && t >= opens) {
+      // the curtain goes in one frame on the stage's own black, the header white from here
+      root.classList.add('on-room');
+      return endCurtain();
     }
+    drawCurtain(curtainAt(t));
+    if (t >= opens + c.open) endCurtain();
+  }
+
+  // the hand over is done with the curtain: the stage's own from here
+  function endCurtain() {
+    el.curtain.hidden = true;
+    panels.forEach(function (panel) { panel.textContent = ''; });
+    toShow();
   }
 
   // ── The titles: the giant facing us ─────────────────────────────────────
@@ -642,7 +671,7 @@
     out.page = EXIT.page;
     root.classList.remove('is-show', 'on-room');
     el.stage.style.opacity = '0';
-    el.lights.style.opacity = '0';
+    el.curtain.hidden = true;
     el.loader.hidden = true;
     el.skip.style.visibility = 'hidden';
     if (meter.startedAt < 0) load();            // before the beat: the manifest for the page's own files
