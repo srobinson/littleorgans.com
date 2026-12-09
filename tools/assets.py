@@ -3,12 +3,13 @@
 # only copies files, so everything it ships is already in its best form in the repo.
 #
 #   python3 tools/assets.py --deps <dir>   minify the stylesheets, then version every reference
-#   python3 tools/assets.py --check        exit 1 if any reference's version is stale (no deps needed)
+#   python3 tools/assets.py --check        exit 1 on anything the release must not ship (below)
 #   python3 tools/assets.py fonts          subset the faces (needs fontTools); then run the first form
 #
 # sightline/front-inline.py runs the versioning itself after it writes the home.
 #
-# <dir> holds node_modules with esbuild (the same scratch install sightline/lib/build.mjs takes).
+# <dir> holds node_modules with esbuild (the same scratch install sightline/lib/build.mjs takes), at
+# ESBUILD's version: --check minifies the stylesheets again with that version, through npm exec.
 #
 # Versions: every URL of a file of a kind in VERSIONED_KINDS, wherever the site names it (the
 # stylesheets, the manifest, the pages, _headers), carries ?v=<the first 8 hex of the file's sha256>,
@@ -16,8 +17,12 @@
 # Files are stamped in dependency order (stylesheets name fonts, the manifest names the stage, giants,
 # fonts and pictures, the pages name all of them), so each stamp hashes files whose own references
 # are already current. The same list writes _headers' immutable rules (between its "immutable"
-# markers), so nothing unversioned is kept a year. build.sh runs --check first: a stale version
-# stops the release build.
+# markers), so nothing unversioned is kept a year. build.sh runs --check first, and it stops the
+# release build on any of: a stale version; a year long rule in _headers outside the generated block;
+# a stylesheet whose .min.css is not its minified form; a link from a stamped file to a file in a
+# versioned folder (fonts, logo, room, sightline or /assets/ itself) that is not of a versioned kind.
+# Files there that nothing links (fonts/OFL.txt, sightline/three-r170.LICENSE) pass: no rule keeps
+# them a year and no page names them.
 #
 # Faces: assets/fonts/source/ holds the full Barlow files (SIL OFL 1.1, assets/fonts/OFL.txt); the
 # shipped assets/fonts/*.woff2 are those cut to Latin-1 and the typographic punctuation, every
@@ -31,13 +36,25 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+ESBUILD = "esbuild@0.28.2"                                       # the minifier --check reruns
 STYLES = ["assets/site.css", "assets/writing.css"]              # sources; each ships as <name>.min.css
 # (folder under /assets/, extension): the files that are versioned and kept a year; "" is /assets/ itself
 VERSIONED_KINDS = [("fonts", "woff2"), ("logo", "svg"), ("room", "svg"), ("sightline", "js"), ("sightline", "json"),
                    ("sightline", "bin"), ("", "min.css")]
-VERSIONED = re.compile(r"(/assets/(?:" + "|".join(f"{folder + '/' if folder else ''}[\\w.-]+\\.{re.escape(ext)}" for folder, ext in VERSIONED_KINDS)
+
+
+def under(folder):
+    """The URL prefix of a VERSIONED_KINDS folder."""
+    return f"/assets/{folder + '/' if folder else ''}"
+
+
+VERSIONED = re.compile(r"((?:" + "|".join(f"{under(folder)}[\\w.-]+\\.{re.escape(ext)}" for folder, ext in VERSIONED_KINDS)
                        + r"))(?![\w.])(\?v=[0-9a-f]{8})?")
+# any file directly in a versioned folder, whatever its kind
+IN_VERSIONED_FOLDER = re.compile("(?:" + "|".join(sorted({re.escape(under(folder)) for folder, _ in VERSIONED_KINDS}))
+                                 + r")[\w.-]+(?![\w./-])")
 IMMUTABLE = re.compile(r"(# immutable\n).*?(# /immutable\n)", re.S)   # the generated block in _headers
+YEAR_LONG = re.compile(r"max-age=31536000|immutable", re.I)            # what only that block may say
 FACES = ["Barlow-Medium", "Barlow-Regular", "BarlowSemiCondensed-SemiBold"]
 UNICODES = (list(range(0x20, 0x7F)) + list(range(0xA0, 0x100))
             + [0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2022,
@@ -45,10 +62,15 @@ UNICODES = (list(range(0x20, 0x7F)) + list(range(0xA0, 0x100))
 FEATURES = ["kern", "liga", "calt", "case", "lnum", "pnum", "tnum"]
 
 
+def minified(source):
+    """The shipped form of a STYLES source."""
+    return f"{source[:-4]}.min.css"
+
+
 def stamped_files():
     """Every file that names a versioned URL, in the order their stamps depend on each other."""
     pages = ["index.html", "404.html"] + sorted(str(p.relative_to(ROOT)) for p in (ROOT / "writing").rglob("*.html"))
-    return [f"{s[:-4]}.min.css" for s in STYLES] + ["assets/sightline/manifest.json"] + pages + ["_headers"]
+    return [minified(s) for s in STYLES] + ["assets/sightline/manifest.json"] + pages + ["_headers"]
 
 
 def version(url):
@@ -63,7 +85,7 @@ def immutable_rules():
     """_headers' year long rules: one per versioned kind, a placeholder for one path segment, as
     VERSIONED matches it (a file in that folder, never below it)."""
     rule = "\n  Cache-Control: public, max-age=31536000, immutable\n"
-    return "".join(f"/assets/{folder + '/' if folder else ''}:name.{ext}{rule}" for folder, ext in VERSIONED_KINDS)
+    return "".join(f"{under(folder)}:name.{ext}{rule}" for folder, ext in VERSIONED_KINDS)
 
 
 def stamp_all(check=False):
@@ -83,20 +105,68 @@ def stamp_all(check=False):
     return stale
 
 
-def minify(text, loader, deps):
-    """text through esbuild --minify (loader css or js)."""
-    esbuild = pathlib.Path(deps).resolve() / "node_modules" / ".bin" / "esbuild"
-    if not esbuild.exists():
-        sys.exit(f"assets.py: no esbuild under {deps}/node_modules")
-    out = subprocess.run([str(esbuild), "--minify", f"--loader={loader}", "--log-level=warning"], input=text,
-                         capture_output=True, text=True, check=True)
+def minify(text, loader, deps=None):
+    """text through esbuild --minify (loader css or js): the one under <deps>/node_modules, else ESBUILD
+    through npm exec."""
+    if deps:
+        esbuild = pathlib.Path(deps).resolve() / "node_modules" / ".bin" / "esbuild"
+        if not esbuild.exists():
+            sys.exit(f"assets.py: no esbuild under {deps}/node_modules")
+        command = [str(esbuild)]
+    else:
+        command = ["npm", "exec", "--yes", f"--package={ESBUILD}", "--", "esbuild"]
+    try:
+        out = subprocess.run([*command, "--minify", f"--loader={loader}", "--log-level=warning"], input=text,
+                             capture_output=True, text=True, check=False)
+    except OSError as error:
+        sys.exit(f"assets.py: cannot run {command[0]} ({error.strerror}); the stylesheet check needs npm")
+    if out.returncode:
+        sys.exit(f"assets.py: {' '.join(command)} exited {out.returncode}: {out.stderr.strip()[:500]}")
     return out.stdout
+
+
+def year_long_outside_block():
+    """N1: each _headers line, outside the generated block and its comments, that keeps a file a year."""
+    text = (ROOT / "_headers").read_text()
+    block = IMMUTABLE.search(text)
+    if not block:
+        return ["_headers: no '# immutable' ... '# /immutable' block"]
+    first, last = text.count("\n", 0, block.start()) + 1, text.count("\n", 0, block.end())
+    return [f"_headers line {n}: {line.strip()!r} keeps files a year outside the generated '# immutable' block "
+            "(only tools/assets.py writes year long rules, for versioned files)"
+            for n, line in enumerate(text.splitlines(), 1)
+            if not first <= n <= last and not line.startswith("#") and YEAR_LONG.search(line)]
+
+
+def unversioned_links():
+    """D2: each link from a stamped file to a file in a versioned folder that is not of a versioned kind."""
+    found = []
+    for name in stamped_files():
+        for url in dict.fromkeys(IN_VERSIONED_FOLDER.findall((ROOT / name).read_text())):
+            if not VERSIONED.fullmatch(url):
+                found.append(f"{name} links {url}: {url.rsplit('/', 1)[0]}/ holds only versioned kinds "
+                             "(VERSIONED_KINDS); add its kind there or move the file out")
+    return found
+
+
+def unminified_styles():
+    """Each stylesheet whose shipped .min.css is not its source minified with ESBUILD and stamped."""
+    return [f"{source}: {minified(source)} is not its minified form; run python3 tools/assets.py --deps <dir>"
+            for source in STYLES
+            if stamp(minify((ROOT / source).read_text(), "css")) != (ROOT / minified(source)).read_text()]
+
+
+def problems():
+    """Everything --check refuses, one line each, naming the file or line at fault."""
+    stale = [f"{name}: stale versions (or _headers' immutable rules); run python3 tools/assets.py --deps <dir>"
+             for name in stamp_all(check=True)]
+    return stale + year_long_outside_block() + unversioned_links() + unminified_styles()
 
 
 def build(deps):
     """The stylesheets minified, then every version stamped; returns the files whose stamps changed."""
     for source in STYLES:
-        (ROOT / f"{source[:-4]}.min.css").write_text(minify((ROOT / source).read_text(), "css", deps))
+        (ROOT / minified(source)).write_text(minify((ROOT / source).read_text(), "css", deps))
     return stamp_all()
 
 
@@ -129,11 +199,10 @@ def main():
     if args.step == "fonts":
         return fonts()
     if args.check:
-        stale = stamp_all(check=True)
-        if stale:
-            sys.exit("assets.py: stale versions (or _headers' immutable rules) in " + ", ".join(stale)
-                     + "; run python3 tools/assets.py --deps <dir>")
-        print("assets.py: every version is current")
+        found = problems()
+        if found:
+            sys.exit("assets.py: the release must not ship this:\n  " + "\n  ".join(found))
+        print("assets.py: every version is current, every year long rule generated, every stylesheet minified")
         return
     if not args.deps:
         sys.exit("assets.py: pass --deps <dir with node_modules/esbuild>, or --check")
