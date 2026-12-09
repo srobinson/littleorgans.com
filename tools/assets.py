@@ -21,19 +21,27 @@
 #
 # The gate: build.sh runs --check on what it built, and the release stops on any of:
 # - a reference, in any text file of dist/ or functions/, that resolves (absolute, relative, with dot
-#   segments, on any host) to a shipped file in a versioned folder (fonts, logo, room, sightline or
-#   /assets/ itself) and does not carry ?v=<that file's version>, or whose file is not of a versioned
-#   kind. Files nothing names pass, and LICENCES may be named without a version;
-# - a line in _headers outside the generated block that says immutable, sets Expires, or gives a
-#   max-age or s-maxage over a day (quoted or bare, in any header), or a generated block out of date;
+#   segments, on any host, as written or once its HTML, JSON, JavaScript, CSS or percent escapes are
+#   decoded) to a file directly in a versioned folder (fonts, logo, room, sightline or /assets/
+#   itself; any name, as Pages' :name matches) and does not carry ?v=<that file's version>, or whose
+#   file is not of a versioned kind. Files nothing names pass, and LICENCES may be named unversioned;
+# - a <base> tag in shipped HTML (it moves what relative references resolve to);
+# - a line in _headers outside the generated block that says immutable, sets Expires, gives a
+#   max-age, s-maxage, stale-while-revalidate or stale-if-error that is not a plain number up to a
+#   day (quoted or bare, in any header), or puts a placeholder in a cache header; or a generated
+#   block out of date;
 # - a stylesheet whose .min.css is not its minified form.
+# Not checked (accepted limits): addresses a script assembles at run time (the manifest is how the
+# site names runtime files, and it is checked), and an old ?v= answering with new bytes (D4).
 #
 # Faces: assets/fonts/source/ holds the full Barlow files (SIL OFL 1.1, assets/fonts/OFL.txt); the
 # shipped assets/fonts/*.woff2 are those cut to Latin-1 and the typographic punctuation, every
 # OpenType feature the text uses kept. Add to UNICODES before writing outside it.
 import argparse
 import hashlib
+import html
 import io
+import json
 import pathlib
 import posixpath
 import re
@@ -59,9 +67,6 @@ def under(folder):
 
 VERSIONED = re.compile(r"((?:" + "|".join(f"{under(folder)}[\\w.-]+\\.{re.escape(ext)}" for folder, ext in VERSIONED_KINDS)
                        + r"))(?![\w.])(\?v=[0-9a-f]{8})?")
-# any file directly in a versioned folder, whatever its kind
-IN_VERSIONED_FOLDER = re.compile("(?:" + "|".join(sorted({re.escape(under(folder)) for folder, _ in VERSIONED_KINDS}))
-                                 + r")[\w.-]+(?![\w./-])")
 # licence texts their notices name at a fixed address (stage.min.js names three's); Pages' default caching
 LICENCES = ["/assets/fonts/OFL.txt", "/assets/sightline/three-r170.LICENSE"]
 PATH_CHARS = frozenset(string.ascii_letters + string.digits + "_.~%/:@+-")   # what a reference is made of
@@ -69,8 +74,14 @@ NAME_GOES_ON = re.compile(r"[\w.-]")
 QUERY = re.compile(r"\?[^\s\"'`<>()\\,;#]*")
 IMMUTABLE = re.compile(r"(# immutable\n).*?(# /immutable\n)", re.S)   # the generated block in _headers
 LONG_CACHE_LIMIT = 86400                                              # seconds a hand rule may cache: a day
-LONG_AGE = re.compile(r"\b(?:max-age|s-maxage)\s*=\s*[\"']?\s*(\d+)", re.I)
-EXPIRES = re.compile(r"\s*expires\s*:", re.I)
+# cache lifetime directives and the value each gives ("" when it gives none)
+LIFETIME = re.compile(r"\b(?:max-age|s-maxage|stale-while-revalidate|stale-if-error)\b(?:\s*=\s*([^,;]*))?", re.I)
+CACHE_HEADER = re.compile(r"cache-control|surrogate-control|expires|pragma|^age$", re.I)
+PLACEHOLDER = re.compile(r":[A-Za-z]\w*")                       # Pages fills these in from the URL
+BASE_TAG = re.compile(r"<base[\s/>]", re.I)
+JS_ESCAPE = re.compile(r"\\(?:u\{([0-9a-fA-F]{1,6})\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(.))", re.S)
+JS_CHARS = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0"}
+CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})[ \t\n]?|(.))", re.S)
 FACES = ["Barlow-Medium", "Barlow-Regular", "BarlowSemiCondensed-SemiBold"]
 UNICODES = (list(range(0x20, 0x7F)) + list(range(0xA0, 0x100))
             + [0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2022,
@@ -147,9 +158,21 @@ def minify(text, loader, deps=None):
     return out.stdout
 
 
+def long_cache(line):
+    """Whether a _headers line can keep a response longer than LONG_CACHE_LIMIT, or by an amount the
+    build cannot bound (a placeholder, a value that is not a plain number)."""
+    name, _, value = line.strip().partition(":")
+    if name.startswith("!"):                                         # detaches a header
+        return False
+    lifetimes = [age.strip().strip("\"'").strip() for age in LIFETIME.findall(line)]
+    return ("immutable" in line.lower() or name.strip().lower() == "expires" or not name.strip()
+            or any(not age.isdigit() or int(age) > LONG_CACHE_LIMIT for age in lifetimes)
+            or bool(CACHE_HEADER.search(name.strip()) and PLACEHOLDER.search(value)))
+
+
 def headers_problems():
-    """N1: each line of the shipped _headers, outside the generated block and comments, that says
-    immutable, sets Expires or caches longer than LONG_CACHE_LIMIT; and a generated block out of date."""
+    """N1: each line of the shipped _headers, outside the generated block and comments, that is a
+    long_cache; and a generated block out of date."""
     text = (DIST / "_headers").read_text()
     block = IMMUTABLE.search(text)
     if not block:
@@ -158,12 +181,12 @@ def headers_problems():
         "_headers: the '# immutable' block is not what VERSIONED_KINDS writes; run python3 tools/assets.py --deps <dir>"]
     first, last = text.count("\n", 0, block.start()) + 1, text.count("\n", 0, block.end())
     return found + [
-        f"_headers line {n}: {line.strip()!r} says immutable, sets Expires or caches longer than a day outside "
-        "the generated '# immutable' block (only tools/assets.py writes long rules, for versioned files)"
+        f"_headers line {n}: {line.strip()!r} says immutable, sets Expires, puts a placeholder in a cache header "
+        "or gives a cache lifetime over a day or not a plain number, outside the generated '# immutable' block "
+        "(only tools/assets.py writes long rules, for versioned files)"
         for n, line in enumerate(text.splitlines(), 1)
-        if not first <= n <= last and not line.startswith("#")
-        and ("immutable" in line.lower() or EXPIRES.match(line)
-             or any(int(age) > LONG_CACHE_LIMIT for age in LONG_AGE.findall(line)))]
+        if not first <= n <= last and line.strip() and not line.startswith("#")
+        and long_cache(line)]
 
 
 def shipped_texts():
@@ -180,7 +203,47 @@ def shipped_texts():
                 continue
             rel = path.relative_to(root).as_posix()
             base = f"/{rel}" if served else f"/{posixpath.dirname(rel)}/".replace("//", "/")
-            yield base, rel if served else f"functions/{rel}", text.replace("\\/", "/")
+            yield base, rel if served else f"functions/{rel}", text
+
+
+def code_point(digits):
+    code = int(digits, 16)
+    return chr(code) if 0 < code <= 0x10FFFF and not 0xD800 <= code <= 0xDFFF else "\ufffd"
+
+
+def unescape_js(text):
+    return JS_ESCAPE.sub(lambda m: code_point(m[1] or m[2] or m[3]) if m[4] is None else JS_CHARS.get(m[4], m[4]), text)
+
+
+def unescape_css(text):
+    return CSS_ESCAPE.sub(lambda m: code_point(m[1]) if m[2] is None else m[2], text)
+
+
+def json_strings(text):
+    """Every key and string in a JSON text, decoded, one per line; "" when it is not JSON."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return ""
+    found, todo = [], [data]
+    while todo:
+        item = todo.pop()
+        if isinstance(item, dict):
+            found += item.keys()
+            todo += item.values()
+        elif isinstance(item, list):
+            todo += item
+        elif isinstance(item, str):
+            found.append(item)
+    return "\n".join(found)
+
+
+def views(name, text):
+    """The text as written and as its consumers decode it: HTML entities, JSON strings, JavaScript and
+    CSS escapes, percent escapes."""
+    decoded = [text, html.unescape(text)] + ([json_strings(text)] if name.endswith(".json") else [])
+    decoded += [unescape(view) for view in decoded for unescape in (unescape_js, unescape_css)]
+    return list(dict.fromkeys(decoded + [unquote(view) for view in decoded]))
 
 
 def resolve(base, ref):
@@ -189,43 +252,54 @@ def resolve(base, ref):
     return "/" + posixpath.normpath(path).lstrip("/")
 
 
+def versioned_kind(url):
+    """Whether a URL is one the generated rules keep a year: a name ending .<ext> directly in its folder."""
+    folder, name = url.rsplit("/", 1)
+    return any(folder + "/" == under(kind_folder) and name.endswith(f".{ext}") and len(name) > len(ext) + 1
+               for kind_folder, ext in VERSIONED_KINDS)
+
+
 def versioned_folder_files():
-    """URL -> file for each file directly in a versioned folder, shipped (dist/) or left out (assets/),
-    LICENCES excepted."""
+    """URL -> file for each file directly in a versioned folder, whatever its name (Pages' :name
+    matches any characters but /), shipped (dist/) or left out (assets/); LICENCES excepted."""
     files = {}
     for root in (ROOT, DIST):                                    # the shipped copy wins
         for folder in sorted({folder for folder, _ in VERSIONED_KINDS}):
             for path in sorted((root / "assets" / folder).glob("*")):
                 url = under(folder) + path.name
-                if path.is_file() and IN_VERSIONED_FOLDER.fullmatch(url) and url not in LICENCES:
+                if path.is_file() and url not in LICENCES:
                     files[url] = path
     return files
 
 
 def reference_problems():
     """Each reference, in anything that ships, to a file in a versioned folder that lacks that file's
-    current ?v=, or whose file is not of a versioned kind (D2)."""
+    current ?v=, or whose file is not of a versioned kind (D2); and each <base> tag in shipped HTML."""
     files = versioned_folder_files()
     names = re.compile("|".join(sorted({re.escape(url.rsplit("/", 1)[1]) for url in files}, key=len, reverse=True)))
     found = []
     for base, name, text in shipped_texts():
-        for m in names.finditer(text):
-            if NAME_GOES_ON.match(text, m.end()):
-                continue
-            start = m.start()
-            while start and text[start - 1] in PATH_CHARS:
-                start -= 1
-            ref, url = text[start:m.end()], resolve(base, text[start:m.end()])
-            if url not in files:
-                continue
-            query = QUERY.match(text, m.end())
-            named = ref + (query.group(0) if query else "")
-            if not VERSIONED.fullmatch(url):
-                found.append(f"{name} links {named}: {url.rsplit('/', 1)[0]}/ holds only versioned kinds "
-                             "(VERSIONED_KINDS); add its kind there or move the file out")
-            elif named != f"{ref}?v={digest(files[url])}":
-                found.append(f"{name} names {named} for {url}, whose version is ?v={digest(files[url])} "
-                             "(python3 tools/assets.py --deps <dir> stamps absolute references in its stamped_files)")
+        if (name.endswith(".html") or name.startswith("functions/")) and BASE_TAG.search(text):
+            found.append(f"{name} has a <base> tag, which moves where its relative references resolve; remove it")
+        for view in views(name, text):
+            for m in names.finditer(view):
+                if NAME_GOES_ON.match(view, m.end()):
+                    continue
+                start = m.start()
+                while start and view[start - 1] in PATH_CHARS:
+                    start -= 1
+                ref, url = view[start:m.end()], resolve(base, view[start:m.end()])
+                if url not in files:
+                    continue
+                query = QUERY.match(view, m.end())
+                named = ref + (query.group(0) if query else "")
+                if not versioned_kind(url):
+                    found.append(f"{name} links {named}: {url.rsplit('/', 1)[0]}/ holds only versioned kinds "
+                                 "(VERSIONED_KINDS); add its kind there or move the file out")
+                elif named != f"{ref}?v={digest(files[url])}":
+                    found.append(f"{name} names {named} for {url}, whose version is ?v={digest(files[url])} "
+                                 "(python3 tools/assets.py --deps <dir> stamps absolute references in its "
+                                 "stamped_files; escaped or relative forms are fixed by hand)")
     return list(dict.fromkeys(found))
 
 
