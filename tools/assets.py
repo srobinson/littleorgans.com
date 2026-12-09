@@ -189,11 +189,23 @@ def resolve(base, ref):
     return "/" + posixpath.normpath(path).lstrip("/")
 
 
+def versioned_folder_files():
+    """URL -> file for each file directly in a versioned folder, shipped (dist/) or left out (assets/),
+    LICENCES excepted."""
+    files = {}
+    for root in (ROOT, DIST):                                    # the shipped copy wins
+        for folder in sorted({folder for folder, _ in VERSIONED_KINDS}):
+            for path in sorted((root / "assets" / folder).glob("*")):
+                url = under(folder) + path.name
+                if path.is_file() and IN_VERSIONED_FOLDER.fullmatch(url) and url not in LICENCES:
+                    files[url] = path
+    return files
+
+
 def reference_problems():
-    """Each reference, in anything that ships, to a shipped file in a versioned folder that lacks that
-    file's current ?v=, or whose file is not of a versioned kind (D2); LICENCES excepted."""
-    files = {f"/{p.relative_to(DIST).as_posix()}": p for p in DIST.rglob("*") if p.is_file()}
-    files = {url: path for url, path in files.items() if IN_VERSIONED_FOLDER.fullmatch(url) and url not in LICENCES}
+    """Each reference, in anything that ships, to a file in a versioned folder that lacks that file's
+    current ?v=, or whose file is not of a versioned kind (D2)."""
+    files = versioned_folder_files()
     names = re.compile("|".join(sorted({re.escape(url.rsplit("/", 1)[1]) for url in files}, key=len, reverse=True)))
     found = []
     for base, name, text in shipped_texts():
