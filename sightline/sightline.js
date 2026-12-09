@@ -57,7 +57,7 @@
   // reveal out of the paper, snappier than the stage's own; meet: px (not ms) each panel reaches
   // past the middle once shut, so they overlap there (drawCurtain)
   var CURTAIN = { centre: 400, close: 250, shut: 1200, open: 250, hold: 1500, ease: 2.5, reveal: 300, meet: 2 };
-  var CLEAR = { header: 16, skip: 8, side: 12 };   // px the giant keeps from the header, the skip link's words and the window's sides (clearArea)
+  var CLEAR = { header: 16, skip: 8, side: 12, title: 12 };   // px the giant keeps from the header, the skip link's words, the window's sides and, where the header spans the window, the titles (clearArea)
   var TITLE_FADE = 450; // ms
   var EXIT = { page: 650, rise: 28, header: 0.44, skip: 0.3 };   // once the hall has gone: ms the page takes to come in, px it rises as it does;
   // header: the fraction of the exit at which the paper has reached the header (hall.js uFall at its place), where it swaps to ink;
@@ -243,18 +243,27 @@
     g.data = null;
   }
 
-  // The part of the window the stage keeps its giant inside (Stage.clear): under the header where it
-  // spans the window (the door line stacked under the logo: portrait phones and tall screens),
-  // above the skip link's words, and in from both edges. Beside a header in the corners the
-  // giant may stand as tall as the window.
+  // The part of the window the stage keeps its giant inside (Stage.clear): in from both edges and,
+  // where the header spans the window (the door line stacked under the logo: portrait phones and
+  // tall screens), under the header and above the titles, which stand on the floor in the window's
+  // lower left, so no giant crosses his name; elsewhere above the skip link's words, and beside a
+  // header in the corners as tall as the window.
   function clearArea() {
     var logo = el.top.querySelector('.logo').getBoundingClientRect(), door = el.top.querySelector('.door').getBoundingClientRect();
+    var side = { left: CLEAR.side, right: window.innerWidth - CLEAR.side };
+    if (door.top >= logo.bottom) return Object.assign(side, { top: door.bottom + CLEAR.header, bottom: titlesTop() - CLEAR.title });
     var skip = el.skip.getBoundingClientRect(), words = parseFloat(getComputedStyle(el.skip).fontSize);
-    return {
-      left: CLEAR.side, right: window.innerWidth - CLEAR.side,
-      top: door.top >= logo.bottom ? door.bottom + CLEAR.header : 0,
+    return Object.assign(side, {
+      top: 0,
       bottom: skip.top + (skip.height - words) / 2 - CLEAR.skip   // its words: one line, set solid, in its middle
-    };
+    });
+  }
+
+  // the top of the tallest title where they stand, untransformed (they rise a little as they fade in)
+  function titlesTop() {
+    var nodes = Array.prototype.slice.call(el.titles.children);
+    var tallest = Math.max.apply(null, nodes.map(function (n) { return n.offsetHeight; }));
+    return el.titles.getBoundingClientRect().bottom - parseFloat(getComputedStyle(nodes[0]).bottom) - tallest;
   }
 
   // Skipped: only the page's faces and pictures, whatever of them is not already on its way.
