@@ -92,16 +92,33 @@
 
   function nearestZero(lo, hi) { return lo > 0 ? lo : hi < 0 ? hi : 0; }
 
-  function fit(lens, drifts) {
+  // the lens's box, widened by its drift where it drifts
+  function boxOf(lens, drifts) {
+    var b = lens.box;
+    if (!drifts) return b;
+    var reach = (DRIFT.idleX + DRIFT.wobble) / ((lens.z - H.DIM.standZ) * 2 * Math.tan(lens.fov * Math.PI / 360));
+    return [b[0] - reach, b[1], b[2] + reach, b[3]];
+  }
+
+  // the zoom (s) that fits box b inside the area
+  function scaleOf(b) {
+    var h = geo.H;
+    return Math.min(1, (area.right - area.left) / ((b[2] - b[0]) * h), (area.bottom - area.top) / ((b[3] - b[1]) * h));
+  }
+
+  // the range of vertical shifts (px) that keep box b inside the area at zoom s
+  function rise(lens, b, s) {
+    var h = geo.H;
+    return [area.top - lens.horizon * h - s * b[1] * h, area.bottom - lens.horizon * h - s * b[3] * h];
+  }
+
+  // shared: { s, py } every turntable lens takes, so the floor stands at one place for all four
+  function fit(lens, drifts, shared) {
     if (!area) return lens;
-    var w = geo.W, h = geo.H, b = lens.box;
-    if (drifts) {
-      var reach = (DRIFT.idleX + DRIFT.wobble) / ((lens.z - H.DIM.standZ) * 2 * Math.tan(lens.fov * Math.PI / 360));
-      b = [b[0] - reach, b[1], b[2] + reach, b[3]];
-    }
-    var s = Math.min(1, (area.right - area.left) / ((b[2] - b[0]) * h), (area.bottom - area.top) / ((b[3] - b[1]) * h));
+    var w = geo.W, h = geo.H, b = boxOf(lens, drifts);
+    var s = shared ? shared.s : scaleOf(b);
     var px = nearestZero(area.left - w / 2 - s * b[0] * h, area.right - w / 2 - s * b[2] * h);
-    var py = nearestZero(area.top - lens.horizon * h - s * b[1] * h, area.bottom - lens.horizon * h - s * b[3] * h);
+    var py = shared ? shared.py : nearestZero.apply(null, rise(lens, b, s));
     if (s === 1 && px === 0 && py === 0) return lens;
     return {
       x: lens.x, y: lens.y, z: lens.z, box: lens.box,
@@ -110,10 +127,24 @@
     };
   }
 
+  // One floor for the four giants (as on a wide screen, where no lens is touched): the zoom the
+  // most cramped giant needs, and the one vertical shift that keeps every giant inside at it.
+  // Each giant still pans sideways on his own; that never moves the floor.
+  function sharedFit() {
+    if (!area) return null;
+    var names = Object.keys(LENS), boxes = {};
+    names.forEach(function (n) { boxes[n] = boxOf(LENS[n], true); });
+    var s = Math.min.apply(null, names.map(function (n) { return scaleOf(boxes[n]); }));
+    var lo = -Infinity, hi = Infinity;
+    names.forEach(function (n) { var r = rise(LENS[n], boxes[n], s); lo = Math.max(lo, r[0]); hi = Math.min(hi, r[1]); });
+    return { s: s, py: lo > hi ? lo : nearestZero(lo, hi) };
+  }
+
   function refit() {
     fitted.first = fit(FIRST);
     fitted.lens = {};
-    Object.keys(LENS).forEach(function (name) { fitted.lens[name] = fit(LENS[name], true); });
+    var shared = sharedFit();
+    Object.keys(LENS).forEach(function (name) { fitted.lens[name] = fit(LENS[name], true, shared); });
   }
 
   // ── State ───────────────────────────────────────────────────────────────
