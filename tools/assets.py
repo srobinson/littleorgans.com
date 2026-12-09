@@ -18,9 +18,10 @@
 # fonts and pictures, the pages name all of them), so each stamp hashes files whose own references
 # are already current. The same list writes _headers' immutable rules (between its "immutable"
 # markers), so nothing unversioned is kept a year. build.sh runs --check first, and it stops the
-# release build on any of: a stale version; a year long rule in _headers outside the generated block;
-# a stylesheet whose .min.css is not its minified form; a link from a stamped file to a file in a
-# versioned folder (fonts, logo, room, sightline or /assets/ itself) that is not of a versioned kind.
+# release build on any of: a stale version; a rule in _headers outside the generated block that says
+# immutable or caches longer than a day; a stylesheet whose .min.css is not its minified form; a link
+# from a stamped file to a file in a versioned folder (fonts, logo, room, sightline or /assets/
+# itself) that is not of a versioned kind.
 # Files there that nothing links (fonts/OFL.txt, sightline/three-r170.LICENSE) pass: no rule keeps
 # them a year and no page names them.
 #
@@ -54,7 +55,8 @@ VERSIONED = re.compile(r"((?:" + "|".join(f"{under(folder)}[\\w.-]+\\.{re.escape
 IN_VERSIONED_FOLDER = re.compile("(?:" + "|".join(sorted({re.escape(under(folder)) for folder, _ in VERSIONED_KINDS}))
                                  + r")[\w.-]+(?![\w./-])")
 IMMUTABLE = re.compile(r"(# immutable\n).*?(# /immutable\n)", re.S)   # the generated block in _headers
-YEAR_LONG = re.compile(r"max-age=31536000|immutable", re.I)            # what only that block may say
+LONG_CACHE_LIMIT = 86400                                              # seconds a hand rule may cache: a day
+MAX_AGE = re.compile(r"max-age\s*=\s*(\d+)", re.I)                   # also matches s-maxage
 FACES = ["Barlow-Medium", "Barlow-Regular", "BarlowSemiCondensed-SemiBold"]
 UNICODES = (list(range(0x20, 0x7F)) + list(range(0xA0, 0x100))
             + [0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2022,
@@ -126,16 +128,18 @@ def minify(text, loader, deps=None):
 
 
 def year_long_outside_block():
-    """N1: each _headers line, outside the generated block and its comments, that keeps a file a year."""
+    """N1: each _headers line, outside the generated block and its comments, that says immutable or
+    caches longer than LONG_CACHE_LIMIT."""
     text = (ROOT / "_headers").read_text()
     block = IMMUTABLE.search(text)
     if not block:
         return ["_headers: no '# immutable' ... '# /immutable' block"]
     first, last = text.count("\n", 0, block.start()) + 1, text.count("\n", 0, block.end())
-    return [f"_headers line {n}: {line.strip()!r} keeps files a year outside the generated '# immutable' block "
-            "(only tools/assets.py writes year long rules, for versioned files)"
+    return [f"_headers line {n}: {line.strip()!r} caches longer than a day or immutable outside the generated "
+            "'# immutable' block (only tools/assets.py writes long rules, for versioned files)"
             for n, line in enumerate(text.splitlines(), 1)
-            if not first <= n <= last and not line.startswith("#") and YEAR_LONG.search(line)]
+            if not first <= n <= last and not line.startswith("#")
+            and ("immutable" in line.lower() or any(int(age) > LONG_CACHE_LIMIT for age in MAX_AGE.findall(line)))]
 
 
 def unversioned_links():
@@ -202,7 +206,7 @@ def main():
         found = problems()
         if found:
             sys.exit("assets.py: the release must not ship this:\n  " + "\n  ".join(found))
-        print("assets.py: every version is current, every year long rule generated, every stylesheet minified")
+        print("assets.py: every version is current, every long cache rule generated, every stylesheet minified")
         return
     if not args.deps:
         sys.exit("assets.py: pass --deps <dir with node_modules/esbuild>, or --check")
