@@ -48,7 +48,7 @@ import re
 import string
 import subprocess
 import sys
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"                                             # what build.sh ships
@@ -306,11 +306,21 @@ def versioned_folder_files():
     return files
 
 
+def reference_name(name):
+    """Match a basename without decoding %23 or %3F into URL syntax before resolve() sees it."""
+    parts = []
+    for char in name:
+        plain, escaped = re.escape(char), quote(char, safe="")
+        parts.append(plain if escaped == char else f"(?:{plain}|(?i:{escaped}))")
+    return "".join(parts)
+
+
 def reference_problems():
     """Each reference, in anything that ships, to a file in a versioned folder that lacks that file's
     current ?v=, or whose file is not of a versioned kind (D2); and each <base> tag in shipped HTML."""
     files = versioned_folder_files()
-    names = re.compile("|".join(sorted({re.escape(url.rsplit("/", 1)[1]) for url in files}, key=len, reverse=True)))
+    basenames = {url.rsplit("/", 1)[1] for url in files}
+    names = re.compile("|".join(reference_name(name) for name in sorted(basenames, key=len, reverse=True)))
     found = []
     for base, name, text in shipped_texts():
         if (name.endswith(".html") or name.startswith("functions/")) and BASE_TAG.search(text):
