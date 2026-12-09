@@ -81,7 +81,9 @@ PLACEHOLDER = re.compile(r":[A-Za-z]\w*")                       # Pages fills th
 BASE_TAG = re.compile(r"<base[\s/>]", re.I)
 JS_ESCAPE = re.compile(r"\\(?:u\{([0-9a-fA-F]{1,6})\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(.))", re.S)
 JS_CHARS = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0"}
-CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})[ \t\n]?|(.))", re.S)
+CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\n\r\f])?|(\r\n|[\n\r\f])|(.))", re.S)
+# a reference ends at a space, a quote, an angle bracket or a parenthesis; anything else stays inside it
+TOKEN = re.compile(r"[^ \"'`<>()]+")
 FACES = ["Barlow-Medium", "Barlow-Regular", "BarlowSemiCondensed-SemiBold"]
 UNICODES = (list(range(0x20, 0x7F)) + list(range(0xA0, 0x100))
             + [0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2022,
@@ -216,11 +218,43 @@ def unescape_js(text):
 
 
 def unescape_css(text):
-    return CSS_ESCAPE.sub(lambda m: code_point(m[1]) if m[2] is None else m[2], text)
+    """CSS escapes decoded: hex to its character, an escaped line break dropped (a continuation)."""
+    return CSS_ESCAPE.sub(lambda m: code_point(m[1]) if m[1] else "" if m[2] else m[3], text)
+
+
+def odd_char(char):
+    """A backslash, control or whitespace other than a space: URL and CSS parsers drop or rewrite these."""
+    return char == "\\" or ord(char) < 0x20 or ord(char) == 0x7F or (char.isspace() and char != " ")
+
+
+def odd_spellings(base, text):
+    """Each reference in text into /assets/ spelled with an odd_char inside its path or query: from its
+    assets/ (or versioned folder) anchor, with the slashes and odd characters just before it, to its
+    end, leading and trailing odd characters trimmed. The build rejects these instead of modelling
+    how each consumer would rewrite them."""
+    anchors = ["assets/"] + [f"{folder}/" for folder in sorted({folder for folder, _ in VERSIONED_KINDS}) if folder]
+    found = []
+    for token in TOKEN.finditer(text):
+        raw = token.group(0)
+        if not any(odd_char(c) for c in raw):
+            continue
+        kept = [i for i, c in enumerate(raw) if c == "\\" or not odd_char(c)]      # backslash read as /
+        plain = "".join("/" if raw[i] == "\\" else raw[i] for i in kept)
+        hits = [plain.find(anchor) for anchor in anchors if anchor in plain]
+        if not hits or not resolve(base, plain).startswith("/assets/"):
+            continue
+        start = kept[min(hits)]
+        while start and (raw[start - 1] in "/\\" or odd_char(raw[start - 1])):
+            start -= 1
+        region = raw[start:].strip("".join(c for c in set(raw) if odd_char(c) and c != "\\"))
+        if any(odd_char(c) for c in region):
+            found.append(region)
+    return found
 
 
 def json_strings(text):
-    """Every key and string in a JSON text, decoded, one per line; "" when it is not JSON."""
+    """Every key and string in a JSON text, decoded, each set apart by ' " ' (which ends a reference);
+    "" when it is not JSON."""
     try:
         data = json.loads(text)
     except ValueError:
@@ -235,7 +269,7 @@ def json_strings(text):
             todo += item
         elif isinstance(item, str):
             found.append(item)
-    return "\n".join(found)
+    return ' " '.join(found)
 
 
 def views(name, text):
@@ -282,6 +316,9 @@ def reference_problems():
         if (name.endswith(".html") or name.startswith("functions/")) and BASE_TAG.search(text):
             found.append(f"{name} has a <base> tag, which moves where its relative references resolve; remove it")
         for view in views(name, text):
+            found += [f"{name} spells {region!r} with a backslash, whitespace or control character in an /assets/ "
+                      "address; write it plainly (the build checks plain addresses only)"
+                      for region in odd_spellings(base, view)]
             for m in names.finditer(view):
                 if NAME_GOES_ON.match(view, m.end()):
                     continue
